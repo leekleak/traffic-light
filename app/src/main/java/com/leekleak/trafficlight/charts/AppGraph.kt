@@ -1,6 +1,5 @@
 package com.leekleak.trafficlight.charts
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.tween
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
+import com.leekleak.core.ui.components.SlideAnimatedVisibility
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formattedParts
@@ -122,12 +122,11 @@ fun AppGraph(
         if (data.isEmpty()) {
             val height = BarHeight * MaxApps + BarSpacing * (MaxApps - 1)
             Box(Modifier.fillMaxWidth().height(height)) {
-                AnimatedVisibility (showPlaceholder) {
+                SlideAnimatedVisibility (
+                    modifier = Modifier.align(Alignment.Center),
+                    visible = showPlaceholder
+                ) {
                     Text(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                            .align(Alignment.Center),
                         text = stringResource(R.string.no_usage_detected),
                         textAlign = TextAlign.Center,
                         color = colorScheme.onSurfaceVariant,
