@@ -1,5 +1,6 @@
 package com.leekleak.trafficlight.charts
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.tween
@@ -22,8 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,22 +107,33 @@ fun AppGraph(
     data: List<AppUsage>,
     alternateColor: Boolean = false,
 ) {
+    var showPlaceholder by remember { mutableStateOf(false) }
+    LaunchedEffect(data.isEmpty()) {
+        if (data.isEmpty()) {
+            delay(500.milliseconds)
+            showPlaceholder = true
+        } else {
+            showPlaceholder = false
+        }
+    }
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(vertical = 8.dp)
     ) {
         if (data.isEmpty()) {
             val height = BarHeight * MaxApps + BarSpacing * (MaxApps - 1)
             Box(Modifier.fillMaxWidth().height(height)) {
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .align(Alignment.Center),
-                    text = stringResource(R.string.no_usage_detected),
-                    textAlign = TextAlign.Center,
-                    color = colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                AnimatedVisibility (showPlaceholder) {
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                            .align(Alignment.Center),
+                        text = stringResource(R.string.no_usage_detected),
+                        textAlign = TextAlign.Center,
+                        color = colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
             return@BoxWithConstraints
         }
