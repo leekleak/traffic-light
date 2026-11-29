@@ -104,7 +104,6 @@ import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
-import com.leekleak.core.ui.theme.shelfShape
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.openLink
 import com.leekleak.core.util.rememberIs24HourFormat
@@ -405,7 +404,6 @@ private fun LazyItemScope.AppListPlaceholder() {
     Box(
         modifier = Modifier
             .padding(top = 8.dp)
-            .clip(shelfShape)
             .background(colorScheme.surfaceContainer)
             .fillMaxWidth()
             .fillParentMaxHeight(),

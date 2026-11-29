@@ -44,8 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -73,7 +71,6 @@ import com.leekleak.core.ui.components.TrendCard
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.ui.theme.card
-import com.leekleak.core.ui.theme.shelfShape
 import com.leekleak.core.util.DataSize
 import com.leekleak.trafficlight.charts.ActivityDay
 import com.leekleak.trafficlight.charts.ActivityGraph
@@ -235,7 +232,6 @@ private fun DataPlansTwoPane(
                 modifier = Modifier
                     .weight(1f)
                     .padding(bottom = paddingValues.calculateBottomPadding()),
-                shape = MaterialTheme.shapes.large,
                 onConfigurePlan = goToPlanConfig
             )
         }
@@ -364,7 +360,6 @@ private fun DataPlanInsights(
     bottomPadding: Dp = 16.dp,
     uiState: DataPlansUiState,
     onConfigurePlan: (DataPlan) -> Unit,
-    shape: Shape = shelfShape
 ) {
     val contentPadding = PaddingValues(
         start = 16.dp,
@@ -375,10 +370,7 @@ private fun DataPlanInsights(
     val listState = rememberLazyListState()
 
     LazyColumn(
-        modifier = modifier
-            .clip(shape)
-            .background(colorScheme.surfaceContainer)
-            .fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(6.dp),
         state = listState
@@ -481,7 +473,6 @@ private fun LazyListScope.usageInsights(uiState: DataPlansUiState) {
                 val dataSafety = uiState.dataSafety
                 MiniCard(
                     state = dataSafety,
-                    baseColor = colorScheme.surface,
                     icon = R.drawable.shield,
                     title = stringResource(R.string.safety),
                     tooltipText = stringResource(R.string.safety_tooltip),
@@ -515,7 +506,6 @@ private fun LazyListScope.budgetInsights(uiState: DataPlansUiState) {
                 } }
                 MiniCard(
                     state = MiniCardState.NEUTRAL,
-                    baseColor = colorScheme.surface,
                     icon = R.drawable.today,
                     title = stringResource(R.string.today),
                     description = buildAnnotatedString {
@@ -534,7 +524,6 @@ private fun LazyListScope.budgetInsights(uiState: DataPlansUiState) {
                 } }
                 MiniCard(
                     state = MiniCardState.NEUTRAL,
-                    baseColor = colorScheme.surface,
                     icon = R.drawable.calendar_month,
                     title = stringResource(R.string.daily),
                     description = buildAnnotatedString {
@@ -614,14 +603,7 @@ private fun LazyListScope.topApps(topAppsList: List<AppUsage>) {
     item(key = "top_apps") {
         Column(Modifier.animateItem()) {
             CategoryTitleText(stringResource(R.string.top_apps))
-            Box(
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(colorScheme.surface)
-                    .padding(6.dp)
-            ) {
-                AppGraph(topAppsList)
-            }
+            AppGraph(topAppsList)
         }
     }
 }

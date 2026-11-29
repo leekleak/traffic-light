@@ -64,7 +64,6 @@ import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.Navigator
 import com.leekleak.core.ui.theme.LocalSizeMetric
-import com.leekleak.core.ui.theme.card
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formattedParts
@@ -355,14 +354,11 @@ private fun OverviewItems(navigator: Navigator, uiState: OverviewUiState) {
     val query = uiState.query
     Column(Modifier.padding(horizontal = 16.dp)) {
         CategoryTitleText(stringResource(R.string.top_apps))
-        Box(modifier = Modifier.card().padding(6.dp)) {
-            val listWithWifi =
-                remember(topAppsList) { topAppsList to (query.dataType == DataType.Wifi) }
-            AnimatedContent(
-                targetState = listWithWifi
-            ) { (list, isWifi) ->
-                AppGraph(list, isWifi)
-            }
+        val listWithWifi = remember(topAppsList) { topAppsList to (query.dataType == DataType.Wifi) }
+        AnimatedContent(
+            targetState = listWithWifi
+        ) { (list, isWifi) ->
+            AppGraph(list, isWifi)
         }
     }
     OverviewPlans(navigator, uiState)

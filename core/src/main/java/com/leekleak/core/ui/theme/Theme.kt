@@ -5,12 +5,9 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
-import androidx.compose.material3.MaterialTheme.shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -19,10 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
 
 enum class Theme {
@@ -100,30 +95,6 @@ fun Modifier.card(backgroundColor: Color = colorScheme.surfaceContainer): Modifi
         .clip(MaterialTheme.shapes.medium)
         .background(backgroundColor)
 }
-
-inline val shelfShape: RoundedCornerShape
-    @Composable get() = RoundedCornerShape(
-        topStart = shapes.large.topStart,
-        topEnd = shapes.large.topEnd,
-        bottomEnd = CornerSize(0.dp),
-        bottomStart = CornerSize(0.dp)
-    )
-
-inline val variableRoundedStart: RoundedCornerShape
-    @Composable get() = RoundedCornerShape(
-        topStart = shapes.medium.topStart,
-        topEnd = shapes.small.topEnd,
-        bottomEnd = shapes.small.bottomEnd,
-        bottomStart = shapes.medium.bottomStart
-    )
-
-inline val variableRoundedEnd: RoundedCornerShape
-    @Composable get() = RoundedCornerShape(
-        topStart = shapes.small.topStart,
-        topEnd = shapes.medium.topEnd,
-        bottomEnd = shapes.medium.bottomEnd,
-        bottomStart = shapes.small.bottomStart
-    )
 
 internal val lightScheme = lightColorScheme(
     primary = PrimaryLight,

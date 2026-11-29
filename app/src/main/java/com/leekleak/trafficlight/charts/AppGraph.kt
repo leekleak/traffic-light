@@ -50,6 +50,7 @@ import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formattedParts
 import com.leekleak.core.util.toSp
 import com.leekleak.trafficlight.database.AppUsage
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -67,12 +68,12 @@ private class FallingIconState {
     val fall = Animatable(0f)
     val alpha = Animatable(1f)
 
-    suspend fun tap(haptic: HapticFeedback) {
-        if (busy || remaining <= 0) return
+    suspend fun tap(haptic: HapticFeedback) = coroutineScope {
+        if (busy || remaining <= 0) return@coroutineScope
         remaining -= 1
         haptic.performHapticFeedback(
             if (remaining == 0) HapticFeedbackType.LongPress
-            else HapticFeedbackType.ContextClick
+            else HapticFeedbackType.Confirm
         )
         rotation.animateTo(
             targetValue =
@@ -82,12 +83,12 @@ private class FallingIconState {
                 },
             animationSpec = tween(150)
         )
-        if (remaining > 0) return
+        if (remaining > 0) return@coroutineScope
 
         busy = true
-        fall.animateTo(1f, tween(250, easing = EaseIn))
+        launch { fall.animateTo(1f, tween(250, easing = EaseIn)) }
+        launch { alpha.animateTo(0f, tween(250, easing = EaseIn)) }
         delay(3000L.milliseconds)
-        alpha.snapTo(0f)
         fall.snapTo(0f)
         rotation.snapTo(0f)
         alpha.animateTo(1f)
@@ -102,7 +103,7 @@ fun AppGraph(
     alternateColor: Boolean = false,
 ) {
     BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(8.dp)
+        Modifier.fillMaxWidth().padding(vertical = 8.dp)
     ) {
         if (data.isEmpty()) {
             val height = BarHeight * MaxApps + BarSpacing * (MaxApps - 1)
