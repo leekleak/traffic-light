@@ -185,21 +185,21 @@ fun DataPlanConfig(
         NotificationWarningDialog(onDismiss = viewModel::hideForegroundNotificationWarning)
     }
 
-    if (dialogs.delete) {
+    if (dialogs.reset) {
         FancyDialog(
-            onDismissRequest = { viewModel.setShowDeleteDialog(false) },
-            title = stringResource(R.string.delete_plan),
-            icon = R.drawable.deleted,
-            content = {Text(stringResource(R.string.delete_plan_confirmation))},
+            onDismissRequest = { viewModel.setShowResetDialog(false) },
+            title = stringResource(R.string.reset_plan),
+            icon = R.drawable.reset_wrench,
+            content = {Text(stringResource(R.string.reset_plan_confirmation))},
             actionButton = {
                 TextButton(
                     onClick = {
-                        viewModel.delete()
+                        viewModel.resetPlan()
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         navigator.goBack()
                     }
                 ) {
-                    Text(stringResource(R.string.delete), color = colorScheme.error)
+                    Text(stringResource(R.string.reset), color = colorScheme.error)
                 }
             }
         )
@@ -215,7 +215,7 @@ fun DataPlanConfig(
         actions = {
             IconButton(
                 enabled = newPlan.configured,
-                onClick = { viewModel.setShowDeleteDialog(true) }
+                onClick = { viewModel.setShowResetDialog(true) }
             ) {
                 Icon(
                     painter = painterResource(R.drawable.reset_wrench),

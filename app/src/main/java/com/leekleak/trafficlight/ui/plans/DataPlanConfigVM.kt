@@ -31,7 +31,7 @@ enum class PendingNotificationSetting {
 }
 
 data class PlanConfigDialogs(
-    val delete: Boolean = false,
+    val reset: Boolean = false,
     val appPicker: Boolean = false,
     val addExtra: Boolean = false,
     val pendingNotification: PendingNotificationSetting? = null,
@@ -112,7 +112,7 @@ class DataPlanConfigVM (
         }
     }
 
-    fun delete() {
+    fun resetPlan() {
         viewModelScope.launch(Dispatchers.IO) {
             dataPlanManager.deletePlan(newPlan.value.hashedSubscriberID)
             shizukuServicesProvider.updateSimData()
@@ -154,8 +154,8 @@ class DataPlanConfigVM (
         showForegroundNotificationWarning.update { false }
     }
 
-    fun setShowDeleteDialog(show: Boolean) {
-        planDialogs.update { it.copy(delete = show) }
+    fun setShowResetDialog(show: Boolean) {
+        planDialogs.update { it.copy(reset = show) }
     }
 
     fun setShowAppPicker(show: Boolean) {
