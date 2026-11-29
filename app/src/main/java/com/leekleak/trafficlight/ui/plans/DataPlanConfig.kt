@@ -1147,6 +1147,27 @@ private fun ExtrasConfig(
     onPlanChange: (plan: DataPlan) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    var extraPendingDeletion by remember { mutableStateOf<DataPlanExtra?>(null) }
+
+    extraPendingDeletion?.let { pendingExtra ->
+        FancyDialog(
+            onDismissRequest = { extraPendingDeletion = null },
+            title = stringResource(R.string.delete_extra),
+            icon = R.drawable.deleted,
+            content = { Text(stringResource(R.string.delete_extra_confirmation)) },
+            actionButton = {
+                TextButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onPlanChange(newPlan.copy(extras = newPlan.extras.filter { it.id != pendingExtra.id }))
+                        extraPendingDeletion = null
+                    }
+                ) {
+                    Text(stringResource(R.string.delete), color = colorScheme.error)
+                }
+            }
+        )
+    }
 
     val extrasWithAdd = newPlan.extras.map { it as Any? } + listOf(null)
     Column(
@@ -1160,7 +1181,15 @@ private fun ExtrasConfig(
             ) {
                 chunk.forEach { extra ->
                     if (extra is DataPlanExtra) {
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    extraPendingDeletion = extra
+                                }
+                        ) {
                             ExtraGraph(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1171,27 +1200,6 @@ private fun ExtrasConfig(
                                 extra = extra,
                                 showOnlyMax = false
                             )
-                            FilledIconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onPlanChange(newPlan.copy(extras = newPlan.extras.filter { it.id != extra.id }))
-                                },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(32.dp),
-                                shape = MaterialTheme.shapes.small,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = colorScheme.errorContainer.copy(alpha = 0.8f),
-                                    contentColor = colorScheme.onErrorContainer
-                                )
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.close),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
                         }
                     } else {
                         if (showAddExtraDialog) {

@@ -1,11 +1,13 @@
 package com.leekleak.core.ui.components.preference
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun SwitchPreference(
@@ -37,7 +39,10 @@ fun SwitchPreference(
         },
         controls = {
             Switch(
-                enabled = enabled, checked = value, onCheckedChange = {
+                modifier = Modifier.padding(end = 8.dp),
+                enabled = enabled,
+                checked = value,
+                onCheckedChange = {
                     onClick(it)
                 },
             )

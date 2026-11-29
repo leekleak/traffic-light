@@ -44,7 +44,7 @@ fun Preference(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(
                 start = if (icon != null || iconContent != null) 8.dp else 16.dp,
-                end = 16.dp,
+                end = 8.dp,
             )
             .alpha(if (enabled) 1f else 0.38f),
     ) {
@@ -85,7 +85,7 @@ fun Preference(
         }
         if (controls != null) {
             Box(
-                modifier = Modifier.padding(start = 24.dp)
+                modifier = Modifier.padding(start = 8.dp)
             ) {
                 controls()
             }

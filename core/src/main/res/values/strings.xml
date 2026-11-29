@@ -152,6 +152,8 @@
     <string name="speed_threshold_description">Silence notification when below a threshold.</string>
     <string name="threshold">Threshold</string>
     <string name="add_extra">Add Extra</string>
+    <string name="delete_extra">Delete Extra</string>
+    <string name="delete_extra_confirmation">Are you sure you want to delete this extra? This action cannot be undone.</string>
     <string name="rollover">Rollover</string>
     <string name="rollover_description">Add unused data to an extra at the end of the period.</string>
     <string name="amount">Amount</string>
