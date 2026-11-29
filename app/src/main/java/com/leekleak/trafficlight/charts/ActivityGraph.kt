@@ -272,29 +272,12 @@ fun ActivityGraph(
                     val col = local / 7
                     val row = local % 7
 
-                    val previousIndex = markerIndex - 1
-                    val previousGroupIndex = monthGroups.indexOfFirst {
-                        previousIndex >= it.startIndex && previousIndex < it.startIndex + it.dayCount
-                    }
-                    val previousGroup = monthGroups[previousGroupIndex]
-                    val previousLocal = previousIndex - previousGroup.startIndex + previousGroup.leading
-                    val previousCol = previousLocal / 7
-
-                    if (previousGroupIndex == currentGroupIndex && previousCol == col) {
-                        val y = row * cell
-                        drawRect(
-                            color = errorColor,
-                            topLeft = Offset(groupXs[currentGroupIndex] + col * cell, y - marker / 2),
-                            size = Size(cell, marker)
-                        )
-                    } else {
-                        val x = groupXs[currentGroupIndex] + col * cell
-                        drawRect(
-                            color = errorColor,
-                            topLeft = Offset(x - marker / 2, 0f),
-                            size = Size(marker, size.height)
-                        )
-                    }
+                    val y = row * cell
+                    drawRect(
+                        color = errorColor,
+                        topLeft = Offset(groupXs[currentGroupIndex] + col * cell, y - marker / 2),
+                        size = Size(cell, marker)
+                    )
                 }
             }
         }
