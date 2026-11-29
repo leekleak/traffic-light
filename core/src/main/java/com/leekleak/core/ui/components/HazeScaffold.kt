@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme.colorScheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -107,85 +106,82 @@ fun HazeScaffold(
     } else {
         PaddingValues(start = contentStart, top = paddingTop, end = contentEnd, bottom = paddingBottom)
     }
-    Scaffold(
-        contentWindowInsets = WindowInsets()
-    ) {
-        Box(modifier.fillMaxSize()) {
+
+    Box(modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .background(colorScheme.surface)
+                .fillMaxSize()
+                .then(
+                    hazeState?.let { Modifier.hazeSource(it) } ?: Modifier
+                )
+                .padding(start = outerStart, end = outerEnd)
+                .then(if (scrollState != null) Modifier.verticalScroll(scrollState) else Modifier),
+        ) {
+            if (applyPadding) Spacer(Modifier.height((paddingTop).coerceAtLeast(0.dp)))
             Column(
-                modifier = Modifier
-                    .background(colorScheme.surface)
-                    .fillMaxSize()
-                    .then(
-                        hazeState?.let { Modifier.hazeSource(it) } ?: Modifier
-                    )
-                    .padding(start = outerStart, end = outerEnd)
-                    .then(if (scrollState != null) Modifier.verticalScroll(scrollState) else Modifier),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = verticalArrangement,
+                horizontalAlignment = horizontalAlignment,
             ) {
-                if (applyPadding) Spacer(Modifier.height((paddingTop).coerceAtLeast(0.dp)))
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = verticalArrangement,
-                    horizontalAlignment = horizontalAlignment,
-                ) {
-                    content(paddingValues)
-                }
-                if (applyPadding) Spacer(Modifier.height((paddingBottom).coerceAtLeast(0.dp)))
+                content(paddingValues)
             }
-            AnimatedVisibility(
-                visible = showTitle,
-                enter = slideIn { IntOffset(x = 0, y = -it.height) },
-                exit = slideOut { IntOffset(x = 0, y = -it.height) },
+            if (applyPadding) Spacer(Modifier.height((paddingBottom).coerceAtLeast(0.dp)))
+        }
+        AnimatedVisibility(
+            visible = showTitle,
+            enter = slideIn { IntOffset(x = 0, y = -it.height) },
+            exit = slideOut { IntOffset(x = 0, y = -it.height) },
+        ) {
+            val blurEnabled = LocalBlurEnabled.current
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        when {
+                            hazeState == null -> Modifier
+                            blurEnabled -> Modifier.hazeBlur(
+                                input = HazeInput.Sources(hazeState),
+                                style = HazeMaterials.ultraThin().then {
+                                    progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
+                                }
+                            )
+                            else -> Modifier.background(colorScheme.surface)
+                        }
+                    )
             ) {
-                val blurEnabled = LocalBlurEnabled.current
-                Box(
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            when {
-                                hazeState == null -> Modifier
-                                blurEnabled -> Modifier.hazeBlur(
-                                    input = HazeInput.Sources(hazeState),
-                                    style = HazeMaterials.ultraThin().then {
-                                        progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
-                                    }
-                                )
-                                else -> Modifier.background(colorScheme.surface)
-                            }
-                        )
+                        .statusBarsPadding()
+                        .padding(start = extraStart + contentStartPadding, end = extraEnd + contentEndPadding)
+                        .padding(bottom = 6.dp)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier
-                            .statusBarsPadding()
-                            .padding(start = extraStart + contentStartPadding, end = extraEnd + contentEndPadding)
-                            .padding(bottom = 6.dp)
-                            .fillMaxWidth(),
+                        modifier = Modifier.height(TOP_BAR_HEIGHT),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.height(TOP_BAR_HEIGHT),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (backAction is BackAction.Normal) {
-                                IconButton(onClick = { backAction.navigator.goBack() }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.arrow_back),
-                                        contentDescription = stringResource(R.string.go_back),
-                                    )
-                                }
-                            }
-                            title?.let {
-                                Text(
-                                    modifier = Modifier.padding(8.dp),
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    overflow = TextOverflow.Ellipsis,
-                                    text = title
+                        if (backAction is BackAction.Normal) {
+                            IconButton(onClick = { backAction.navigator.goBack() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.arrow_back),
+                                    contentDescription = stringResource(R.string.go_back),
                                 )
                             }
                         }
-                        Spacer(Modifier.weight(1f))
-                        actions()
+                        title?.let {
+                            Text(
+                                modifier = Modifier.padding(8.dp),
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                overflow = TextOverflow.Ellipsis,
+                                text = title
+                            )
+                        }
                     }
+                    Spacer(Modifier.weight(1f))
+                    actions()
                 }
             }
         }
