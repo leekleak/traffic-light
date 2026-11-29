@@ -269,30 +269,40 @@ fun DataPlanConfig(
                     }
                 }
                 item {
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        enabled = canEstimate,
-                        onClick = {
-                            viewModel.onCalculateUsage()
-                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        },
+                    Column(
+                        modifier = Modifier
+                            .padding(vertical = 4.dp)
+                            .card()
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.magic),
-                            contentDescription = null
-                        )
-                        Text(
-                            modifier = Modifier.padding(start = 8.dp),
-                            text = stringResource(R.string.estimate_usage)
-                        )
+                        Button(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            shape = MaterialTheme.shapes.medium,
+                            enabled = canEstimate,
+                            onClick = {
+                                viewModel.onCalculateUsage()
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.magic),
+                                contentDescription = null
+                            )
+                            Text(
+                                modifier = Modifier.padding(start = 8.dp),
+                                text = stringResource(R.string.estimate_usage)
+                            )
+                        }
+                        HorizontalDivider()
+                        UsageInputPreference(newPlan) { usage -> viewModel.updatePlan { it.copy(mainDataUsed = usage) } }
+                        HorizontalDivider()
+                        ExtrasConfig(
+                            newPlan = newPlan,
+                            showAddExtraDialog = dialogs.addExtra,
+                            onShowAddExtraDialogChange = viewModel::setShowAddExtraDialog,
+                        ) { plan -> viewModel.updatePlan { it.copy(extras = plan.extras) } }
                     }
-                    UsageInputPreference(newPlan) { usage -> viewModel.updatePlan { it.copy(mainDataUsed = usage) } }
-                    ExtrasConfig(
-                        newPlan = newPlan,
-                        showAddExtraDialog = dialogs.addExtra,
-                        onShowAddExtraDialogChange = viewModel::setShowAddExtraDialog,
-                    ) { plan -> viewModel.updatePlan { it.copy(extras = plan.extras) } }
                 }
                 categoryTitleSmall { stringResource(R.string.zero_rated_apps) }
                 item {
@@ -1134,19 +1144,19 @@ private fun ExtrasConfig(
     newPlan: DataPlan,
     showAddExtraDialog: Boolean,
     onShowAddExtraDialogChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
     onPlanChange: (plan: DataPlan) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
 
     val extrasWithAdd = newPlan.extras.map { it as Any? } + listOf(null)
-    Column(modifier = modifier) {
+    Column(
+        modifier = Modifier.padding(horizontal = 4.dp).padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         extrasWithAdd.chunked(2).forEach { chunk ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 chunk.forEach { extra ->
                     if (extra is DataPlanExtra) {
@@ -1155,8 +1165,8 @@ private fun ExtrasConfig(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(
-                                        colorScheme.surfaceContainer,
-                                        MaterialTheme.shapes.medium
+                                        colorScheme.surface,
+                                        MaterialTheme.shapes.small
                                     ),
                                 extra = extra,
                                 showOnlyMax = false
@@ -1197,7 +1207,7 @@ private fun ExtrasConfig(
                                 .weight(1f)
                                 .height(128.dp)
                                 .clip(MaterialTheme.shapes.medium)
-                                .background(colorScheme.surfaceContainer)
+                                .background(colorScheme.surface)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                     onShowAddExtraDialogChange(true)
