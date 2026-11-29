@@ -68,7 +68,6 @@ import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.components.TrendCard
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.LocalSizeMetric
-import com.leekleak.core.ui.theme.card
 import com.leekleak.core.util.DataSize
 import com.leekleak.trafficlight.charts.ActivityDay
 import com.leekleak.trafficlight.charts.ActivityGraph
@@ -563,18 +562,16 @@ private fun LazyListScope.activity(
 
             val selectedDay = days.firstOrNull { it.date.toEpochDay() == selectedEpochDay }
 
-            Column(Modifier.card(colorScheme.surface)) {
-                ActivityGraph(
-                    data = days,
-                    periodStart = plan.getStartDate().toLocalDate().takeIf { plan.configured },
-                    selectedDate = selectedDay?.date,
-                    onSelectDate = { date ->
-                        deselected = date == null
-                        selectedEpochDay = date?.toEpochDay()
-                    },
-                    contentPadding = PaddingValues(horizontal = horizontalPadding),
-                )
-            }
+            ActivityGraph(
+                data = days,
+                periodStart = plan.getStartDate().toLocalDate().takeIf { plan.configured },
+                selectedDate = selectedDay?.date,
+                onSelectDate = { date ->
+                    deselected = date == null
+                    selectedEpochDay = date?.toEpochDay()
+                },
+                contentPadding = PaddingValues(horizontal = horizontalPadding),
+            )
         }
     }
 }
