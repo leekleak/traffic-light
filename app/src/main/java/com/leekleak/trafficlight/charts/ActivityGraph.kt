@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -29,10 +30,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.leekleak.core.ui.theme.LocalSizeMetric
+import com.leekleak.core.util.DataSize
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -65,7 +71,7 @@ fun ActivityGraph(
     data: List<ActivityDay>,
     periodStart: LocalDate?,
     selectedDate: LocalDate?,
-    onSelectDate: (LocalDate) -> Unit,
+    onSelectDate: (LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
@@ -77,9 +83,14 @@ fun ActivityGraph(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val errorColor = MaterialTheme.colorScheme.error
     val dividerColor = MaterialTheme.colorScheme.outlineVariant
+    val calloutColor = MaterialTheme.colorScheme.surfaceContainer
 
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val calloutValueStyle = MaterialTheme.typography.titleMedium.copy(
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.Bold,
+    )
 
     val scrollState = rememberScrollState()
     val weekFields = remember { WeekFields.of(Locale.getDefault()) }
@@ -114,6 +125,26 @@ fun ActivityGraph(
     }
     val shapeAnimations = remember(data.size) {
         List(data.size) { Animatable(0f) }
+    }
+
+    val metric = LocalSizeMetric.current
+    val selectedDay = data.firstOrNull { it.date == selectedDate }
+    val calloutTitleLayout = selectedDate?.let { date ->
+        remember(date, labelStyle) {
+            textMeasurer.measure(
+                date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                labelStyle,
+            )
+        }
+    }
+    val calloutValueLayout = selectedDay?.let { day ->
+        remember(day.usage, metric, calloutValueStyle) {
+            textMeasurer.measure(DataSize(day.usage).toString(metric = metric), calloutValueStyle)
+        }
+    }
+    val calloutAlpha = remember { Animatable(0f) }
+    LaunchedEffect(selectedDate) {
+        if (selectedDate != null) calloutAlpha.animateTo(1f, tween(100))
     }
 
     LaunchedEffect(selectedDate, shapeAnimations) {
@@ -151,10 +182,8 @@ fun ActivityGraph(
                                     return@detectTapGestures
                                 }
                                 val day = data[index]
-                                if (day.date != selectedDate) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                    onSelectDate(day.date)
-                                }
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                onSelectDate(day.date.takeIf { it != selectedDate })
                                 return@detectTapGestures
                             }
                             x -= span + cell
@@ -277,6 +306,69 @@ fun ActivityGraph(
                         color = errorColor,
                         topLeft = Offset(groupXs[currentGroupIndex] + col * cell, y - marker / 2),
                         size = Size(cell, marker)
+                    )
+                }
+            }
+
+            if (calloutTitleLayout != null && calloutValueLayout != null) {
+                val selectedIndex = data.indexOfFirst { it.date == selectedDate }
+                val selectedGroupIndex = monthGroups.indexOfFirst {
+                    selectedIndex >= it.startIndex && selectedIndex < it.startIndex + it.dayCount
+                }
+                if (selectedIndex >= 0 && selectedGroupIndex >= 0) {
+                    val group = monthGroups[selectedGroupIndex]
+                    val local = selectedIndex - group.startIndex + group.leading
+                    val col = local / 7
+                    val row = local % 7
+                    val cellCenterX = groupXs[selectedGroupIndex] + col * cell + cell / 2
+                    val cellTop = row * cell
+
+                    val hPad = 12.dp.toPx()
+                    val vPad = 8.dp.toPx()
+                    val lineGap = 2.dp.toPx()
+                    val triHeight = 8.dp.toPx()
+                    val triWidth = 12.dp.toPx()
+
+                    val bubbleWidth = maxOf(calloutTitleLayout.size.width, calloutValueLayout.size.width) + hPad * 2
+                    val bubbleHeight = calloutTitleLayout.size.height + calloutValueLayout.size.height + lineGap + vPad * 2
+                    val bubbleLeft = (cellCenterX - bubbleWidth / 2)
+                        .coerceIn(0f, (size.width - bubbleWidth).coerceAtLeast(0f))
+
+                    val above = row >= 3
+                    val tipY = if (above) cellTop else cellTop + cell
+                    val bubbleTop = if (above) tipY - triHeight - bubbleHeight else tipY + triHeight
+                    val bubbleEdgeY = if (above) bubbleTop + bubbleHeight - 1 else bubbleTop + 1
+
+                    val alpha = calloutAlpha.value
+                    val pointer = Path().apply {
+                        moveTo(cellCenterX - triWidth / 2, bubbleEdgeY)
+                        lineTo(cellCenterX + triWidth / 2, bubbleEdgeY)
+                        lineTo(cellCenterX, tipY)
+                        close()
+                    }
+                    drawPath(path = pointer, color = calloutColor, alpha = alpha)
+                    drawRoundRect(
+                        color = calloutColor,
+                        topLeft = Offset(bubbleLeft, bubbleTop),
+                        size = Size(bubbleWidth, bubbleHeight),
+                        cornerRadius = CornerRadius(6.dp.toPx()),
+                        alpha = alpha,
+                    )
+                    drawText(
+                        textLayoutResult = calloutTitleLayout,
+                        topLeft = Offset(
+                            bubbleLeft + (bubbleWidth - calloutTitleLayout.size.width) / 2,
+                            bubbleTop + vPad,
+                        ),
+                        alpha = alpha,
+                    )
+                    drawText(
+                        textLayoutResult = calloutValueLayout,
+                        topLeft = Offset(
+                            bubbleLeft + (bubbleWidth - calloutValueLayout.size.width) / 2,
+                            bubbleTop + vPad + calloutTitleLayout.size.height + lineGap,
+                        ),
+                        alpha = alpha,
                     )
                 }
             }

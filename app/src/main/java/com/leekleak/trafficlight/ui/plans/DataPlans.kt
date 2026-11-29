@@ -78,8 +78,6 @@ import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataPlan
 import com.leekleak.trafficlight.database.DataPlanSnapshot
 import kotlinx.coroutines.launch
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @Composable
 fun DataPlans(
@@ -547,13 +545,16 @@ private fun LazyListScope.activity(
             Box(Modifier.padding(horizontal = horizontalPadding)) {
                 CategoryTitleText(stringResource(R.string.activity))
             }
-            val metric = LocalSizeMetric.current
             var selectedEpochDay by rememberSaveable(plan.hashedSubscriberID) {
                 mutableStateOf<Long?>(null)
+            }
+            var deselected by rememberSaveable(plan.hashedSubscriberID) {
+                mutableStateOf(false)
             }
 
             val lastEpochDay = days.lastOrNull()?.date?.toEpochDay()
             LaunchedEffect(days) {
+                if (deselected) return@LaunchedEffect
                 val selected = selectedEpochDay
                 if (selected == null || days.none { it.date.toEpochDay() == selected }) {
                     selectedEpochDay = lastEpochDay
@@ -567,37 +568,12 @@ private fun LazyListScope.activity(
                     data = days,
                     periodStart = plan.getStartDate().toLocalDate().takeIf { plan.configured },
                     selectedDate = selectedDay?.date,
-                    onSelectDate = { selectedEpochDay = it.toEpochDay() },
+                    onSelectDate = { date ->
+                        deselected = date == null
+                        selectedEpochDay = date?.toEpochDay()
+                    },
                     contentPadding = PaddingValues(horizontal = horizontalPadding),
                 )
-
-                selectedDay?.let { day ->
-                    val date = remember(day.date) {
-                        day.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                    }
-                    val usage = DataSize(day.usage).toString(metric = metric)
-                    Row(
-                        modifier = Modifier.padding(8.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)
-                    ) {
-                        Text(
-                            modifier = Modifier
-                                .background(colorScheme.primary, MaterialTheme.shapes.small)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            text = date,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onPrimary,
-                        )
-                        Text(
-                            modifier = Modifier
-                                .background(colorScheme.secondary, MaterialTheme.shapes.small)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            text = usage,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSecondary,
-                        )
-                    }
-                }
             }
         }
     }
