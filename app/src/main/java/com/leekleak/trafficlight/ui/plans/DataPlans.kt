@@ -260,7 +260,7 @@ private fun DataPlanPager(
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pageCount })
     
     LaunchedEffect(pagerState.settledPage) {
-        activePlans.getOrNull(pagerState.settledPage)?.let(selectDataPlan)
+        selectDataPlan(activePlans.getOrNull(pagerState.settledPage))
     }
 
     LaunchedEffect(uiState.selectedPlan) {
