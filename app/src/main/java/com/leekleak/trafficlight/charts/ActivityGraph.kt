@@ -22,15 +22,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.ceil
@@ -41,10 +44,19 @@ data class ActivityDay(
     val budget: Long = 0L,
 )
 
-private val CellSize = 32.dp
+private data class MonthGroup(
+    val startIndex: Int,
+    val dayCount: Int,
+    val leading: Int,
+    val columns: Int,
+    val label: String,
+)
+
+private val CellSize = 28.dp
+private val InnerPadding = 8.dp
 private val MarkerThickness = 2.dp
-private const val DotScale = 0.8f
-private const val ActivityDays = 90
+private const val DotScale = 0.9f
+private const val UnselectedCornerScale = 0.12f
 private const val EmptyBrightness = 0f
 private const val BudgetBrightness = 0.8f
 
@@ -64,20 +76,41 @@ fun ActivityGraph(
     val primaryColor = MaterialTheme.colorScheme.primary
     val surfaceColor = MaterialTheme.colorScheme.surface
     val errorColor = MaterialTheme.colorScheme.error
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
+
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     val scrollState = rememberScrollState()
     val weekFields = remember { WeekFields.of(Locale.getDefault()) }
     val firstDayOfWeek = weekFields.firstDayOfWeek
 
-    val windowStart = remember(data) { data.last().date.minusDays(ActivityDays - 1L) }
-    val leadingCells = remember(windowStart, firstDayOfWeek) {
-        (windowStart.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
+    val monthGroups = remember(data, firstDayOfWeek) {
+        val groups = mutableListOf<MonthGroup>()
+        var index = 0
+        while (index < data.size) {
+            val first = data[index].date
+            var end = index + 1
+            while (end < data.size &&
+                data[end].date.year == first.year &&
+                data[end].date.monthValue == first.monthValue
+            ) end++
+            val dayCount = end - index
+            val leading = (first.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
+            groups += MonthGroup(
+                startIndex = index,
+                dayCount = dayCount,
+                leading = leading,
+                columns = ceil((leading + dayCount) / 7.0).toInt(),
+                label = first.month.getDisplayName(TextStyle.FULL, Locale.getDefault()),
+            )
+            index = end
+        }
+        groups
     }
-    val paddingCells = remember(data, windowStart, leadingCells) {
-        leadingCells + ChronoUnit.DAYS.between(windowStart, data.first().date).toInt().coerceAtLeast(0)
-    }
-    val weeks = remember(leadingCells) {
-        ceil((leadingCells + ActivityDays) / 7.0).toInt()
+    val totalColumns = remember(monthGroups) { monthGroups.sumOf { it.columns } }
+    val labelLayouts = remember(monthGroups, textMeasurer, labelStyle) {
+        monthGroups.map { textMeasurer.measure(it.label, labelStyle) }
     }
     val shapeAnimations = remember(data.size) {
         List(data.size) { Animatable(0f) }
@@ -100,101 +133,162 @@ fun ActivityGraph(
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
         Canvas(
             modifier = Modifier
-                .pointerInput(data, selectedDate, weeks, paddingCells, contentPadding) {
+                .pointerInput(data, selectedDate, monthGroups, contentPadding) {
                     detectTapGestures { offset ->
                         val cell = CellSize.toPx()
-                        val col = ((offset.x + scrollState.value - startPadding.toPx()) / cell).toInt()
-                        val row = (offset.y / cell).toInt()
-                        if (col !in 0 until weeks || row !in 0..6) return@detectTapGestures
+                        val inner = InnerPadding.toPx()
+                        var x = offset.x + scrollState.value - startPadding.toPx() - inner - cell
+                        val row = ((offset.y - inner) / cell).toInt()
+                        if (row !in 0..6) return@detectTapGestures
 
-                        val index = col * 7 + row - paddingCells
-                        val day = data.getOrNull(index) ?: return@detectTapGestures
-                        if (day.date != selectedDate) {
-                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            onSelectDate(day.date)
+                        for (group in monthGroups) {
+                            if (x < 0f) return@detectTapGestures
+                            val span = group.columns * cell
+                            if (x < span) {
+                                val col = (x / cell).toInt()
+                                val index = group.startIndex + col * 7 + row - group.leading
+                                if (index < group.startIndex || index >= group.startIndex + group.dayCount) {
+                                    return@detectTapGestures
+                                }
+                                val day = data[index]
+                                if (day.date != selectedDate) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    onSelectDate(day.date)
+                                }
+                                return@detectTapGestures
+                            }
+                            x -= span + cell
                         }
                     }
                 }
                 .horizontalScroll(scrollState)
                 .padding(contentPadding)
-                .width(CellSize * weeks)
-                .height(CellSize * 7)
-                .padding(8.dp)
+                .width(CellSize * (totalColumns + monthGroups.size) + InnerPadding * 2)
+                .height(CellSize * 7 + InnerPadding * 2)
+                .padding(InnerPadding)
         ) {
-            val cell = size.width / weeks
+            val cell = CellSize.toPx()
             val dot = cell * DotScale
             val inset = (cell - dot) / 2
             val marker = MarkerThickness.toPx()
+            val minCorner = dot * UnselectedCornerScale
 
             val placeholderDot = dot * 0.4f
             val placeholderColor = primaryColor.copy(alpha = 0.22f)
-            for (position in 0 until paddingCells) {
-                val col = position / 7
-                val row = position % 7
-                drawCircle(
-                    color = placeholderColor,
-                    radius = placeholderDot / 2,
-                    center = Offset(col * cell + cell / 2, row * cell + cell / 2)
-                )
+
+            val groupXs = FloatArray(monthGroups.size)
+            var acc = cell
+            monthGroups.forEachIndexed { groupIndex, group ->
+                groupXs[groupIndex] = acc
+                acc += group.columns * cell + cell
             }
 
-            data.forEachIndexed { index, day ->
-                val position = index + paddingCells
-                val col = position / 7
-                val row = position % 7
-                val left = col * cell + inset
-                val top = row * cell + inset
+            monthGroups.forEachIndexed { groupIndex, group ->
+                val groupX = groupXs[groupIndex]
 
-                val ratio = if (day.budget > 0L) {
-                    (day.usage.toFloat() / day.budget.toFloat()).coerceAtLeast(0f)
-                } else {
-                    0f
-                }
-                val brightness = when {
-                    ratio <= 0f -> EmptyBrightness
-                    ratio >= 1f -> 1f
-                    else -> 0.15f + ratio * (BudgetBrightness - 0.15f)
-                }
-                val dotColor = lerp(baseColor, primaryColor, brightness)
-
-                val shapeProgress = shapeAnimations.getOrNull(index)?.value ?: 0f
-                val corner = dot / 2 - (dot / 4) * shapeProgress
-
-                drawRoundRect(
-                    color = dotColor,
-                    topLeft = Offset(left, top),
-                    size = Size(dot, dot),
-                    cornerRadius = CornerRadius(corner, corner)
+                val dividerX = groupX - cell / 2f
+                drawLine(
+                    color = dividerColor,
+                    start = Offset(dividerX, 0f),
+                    end = Offset(dividerX, size.height),
+                    strokeWidth = 1.dp.toPx()
                 )
-
-                if (day.date.dayOfMonth == 1) {
-                    drawCircle(
+                val label = labelLayouts[groupIndex]
+                rotate(90f, pivot = Offset(dividerX, size.height / 2f)) {
+                    val pad = 8.dp.toPx()
+                    val backgroundWidth = label.size.width + pad * 2 // Note that this is the height due to 90 deg rotation
+                    drawRoundRect(
                         color = surfaceColor,
-                        radius = placeholderDot / 2,
-                        center = Offset(left + dot / 2, top + dot / 2)
+                        topLeft = Offset(dividerX - backgroundWidth / 2f, size.height / 2f - label.size.height / 2f),
+                        size = Size(backgroundWidth, label.size.height.toFloat()),
                     )
+                    drawText(
+                        textLayoutResult = label,
+                        topLeft = Offset(dividerX - label.size.width / 2f, size.height / 2f - label.size.height / 2f)
+                    )
+                }
+
+                for (position in 0 until group.leading) {
+                    val col = position / 7
+                    val row = position % 7
+                    drawCircle(
+                        color = placeholderColor,
+                        radius = placeholderDot / 2,
+                        center = Offset(groupX + col * cell + cell / 2, row * cell + cell / 2)
+                    )
+                }
+
+                for (dayIndex in 0 until group.dayCount) {
+                    val index = group.startIndex + dayIndex
+                    val day = data[index]
+                    val position = group.leading + dayIndex
+                    val col = position / 7
+                    val row = position % 7
+                    val left = groupX + col * cell + inset
+                    val top = row * cell + inset
+
+                    val ratio = if (day.budget > 0L) {
+                        (day.usage.toFloat() / day.budget.toFloat()).coerceAtLeast(0f)
+                    } else {
+                        0f
+                    }
+                    val brightness = when {
+                        ratio <= 0f -> EmptyBrightness
+                        ratio >= 1f -> 1f
+                        else -> 0.15f + ratio * (BudgetBrightness - 0.15f)
+                    }
+                    val dotColor = lerp(baseColor, primaryColor, brightness)
+
+                    val shapeProgress = shapeAnimations.getOrNull(index)?.value ?: 0f
+                    val corner = minCorner + (dot / 2 - minCorner) * shapeProgress
+
+                    drawRoundRect(
+                        color = dotColor,
+                        topLeft = Offset(left, top),
+                        size = Size(dot, dot),
+                        cornerRadius = CornerRadius(corner, corner)
+                    )
+
+                    if (shapeProgress > 0f) {
+                        drawCircle(
+                            color = surfaceColor,
+                            radius = placeholderDot / 2 * shapeProgress,
+                            center = Offset(left + dot / 2, top + dot / 2)
+                        )
+                    }
                 }
             }
 
             val markerIndex = periodStart?.let { start ->
                 data.indexOfFirst { it.date == start }
             } ?: -1
-            if (markerIndex >= 0) {
-                val current = markerIndex + paddingCells
-                if (current > 0) {
-                    val previous = current - 1
-                    val previousCol = previous / 7
-                    val currentCol = current / 7
+            if (markerIndex > 0) {
+                val currentGroupIndex = monthGroups.indexOfFirst {
+                    markerIndex >= it.startIndex && markerIndex < it.startIndex + it.dayCount
+                }
+                if (currentGroupIndex >= 0) {
+                    val group = monthGroups[currentGroupIndex]
+                    val local = markerIndex - group.startIndex + group.leading
+                    val col = local / 7
+                    val row = local % 7
 
-                    if (previousCol == currentCol) {
-                        val y = (current % 7) * cell
+                    val previousIndex = markerIndex - 1
+                    val previousGroupIndex = monthGroups.indexOfFirst {
+                        previousIndex >= it.startIndex && previousIndex < it.startIndex + it.dayCount
+                    }
+                    val previousGroup = monthGroups[previousGroupIndex]
+                    val previousLocal = previousIndex - previousGroup.startIndex + previousGroup.leading
+                    val previousCol = previousLocal / 7
+
+                    if (previousGroupIndex == currentGroupIndex && previousCol == col) {
+                        val y = row * cell
                         drawRect(
                             color = errorColor,
-                            topLeft = Offset(currentCol * cell, y - marker / 2),
+                            topLeft = Offset(groupXs[currentGroupIndex] + col * cell, y - marker / 2),
                             size = Size(cell, marker)
                         )
                     } else {
-                        val x = currentCol * cell
+                        val x = groupXs[currentGroupIndex] + col * cell
                         drawRect(
                             color = errorColor,
                             topLeft = Offset(x - marker / 2, 0f),
