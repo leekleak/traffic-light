@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -150,25 +148,31 @@ private fun DataPlansSinglePane(
     goToPlanConfig: (DataPlan) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    Column(
+    val startPadding = paddingValues.calculateStartPadding(layoutDirection)
+    LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            top = paddingValues.calculateTopPadding(),
+            bottom = paddingValues.calculateBottomPadding()
+        ),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Spacer(Modifier.height(paddingValues.calculateTopPadding()))
         if (uiState.activePlans.isNotEmpty() || uiState.showShizukuHint) {
-            DataPlanPager(
-                initialPlanHash = initialPlanHash,
-                startPadding = paddingValues.calculateStartPadding(layoutDirection) + 8.dp,
-                endPadding = paddingValues.calculateEndPadding(layoutDirection) + 8.dp,
-                uiState = uiState,
-                selectDataPlan = selectDataPlan,
-                grantShizuku = grantShizuku
-            )
+            item(key = "plans") {
+                DataPlanPager(
+                    initialPlanHash = initialPlanHash,
+                    startPadding = startPadding + 8.dp,
+                    endPadding = paddingValues.calculateEndPadding(layoutDirection) + 8.dp,
+                    uiState = uiState,
+                    selectDataPlan = selectDataPlan,
+                    grantShizuku = grantShizuku
+                )
+            }
         }
-        DataPlanInsights(
-            bottomPadding = paddingValues.calculateBottomPadding(),
+        dataPlanInsights(
             uiState = uiState,
-            onConfigurePlan = goToPlanConfig
+            onConfigurePlan = goToPlanConfig,
+            horizontalPadding = startPadding
         )
     }
 }
@@ -221,19 +225,19 @@ private fun DataPlansTwoPane(
                 }
             }
         }
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
+                .fillMaxHeight(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = paddingValues.calculateTopPadding(),
+                bottom = paddingValues.calculateBottomPadding() + 16.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Spacer(Modifier.height(paddingValues.calculateTopPadding()))
-            DataPlanInsights(
-                uiState = uiState,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(bottom = paddingValues.calculateBottomPadding()),
-                onConfigurePlan = goToPlanConfig
-            )
+            dataPlanInsights(uiState = uiState, onConfigurePlan = goToPlanConfig)
         }
     }
 }
@@ -354,62 +358,47 @@ private fun ShizukuHintCard(
     }
 }
 
-@Composable
-private fun DataPlanInsights(
-    modifier: Modifier = Modifier,
-    bottomPadding: Dp = 16.dp,
+private fun LazyListScope.dataPlanInsights(
     uiState: DataPlansUiState,
     onConfigurePlan: (DataPlan) -> Unit,
+    horizontalPadding: Dp = 0.dp,
 ) {
-    val contentPadding = PaddingValues(
-        start = 16.dp,
-        top = 0.dp,
-        end = 16.dp,
-        bottom = bottomPadding
-    )
-    val listState = rememberLazyListState()
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        state = listState
-    ) {
-        item{}
-        val plan = uiState.selectedPlan
-        val snapshot = uiState.planSnapshots[plan]
-        if (plan?.configured == false) configurePlanItem(plan, onConfigurePlan)
-        if (plan != null && snapshot != null) {
-            if (plan.note.isNotEmpty()) {
-                item(key = "note") {
-                    Box(Modifier.animateItem()) {
-                        InfoCard(
-                            title = stringResource(R.string.note),
-                            description = plan.note,
-                            icon = R.drawable.sticky_note_2,
-                            backgroundColor = colorScheme.surface
-                        )
-                    }
+    val plan = uiState.selectedPlan
+    val snapshot = uiState.planSnapshots[plan]
+    if (plan?.configured == false) configurePlanItem(plan, onConfigurePlan, horizontalPadding)
+    if (plan != null && snapshot != null) {
+        if (plan.note.isNotEmpty()) {
+            item(key = "note") {
+                Box(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
+                    InfoCard(
+                        title = stringResource(R.string.note),
+                        description = plan.note,
+                        icon = R.drawable.sticky_note_2,
+                        backgroundColor = colorScheme.surface
+                    )
                 }
             }
-            if (plan.mainDataSize.byteValue > 0) usageInsights(uiState)
-            extras(snapshot)
-            uiState.topApps?.let { topApps(it) }
-            if (plan.mainDataSize.byteValue > 0) budgetInsights(uiState)
-            uiState.activityUsage?.let { activity(it, plan) }
         }
-        if (plan?.configured == true) configurePlanItem(plan, onConfigurePlan)
+        if (plan.mainDataSize.byteValue > 0) usageInsights(uiState, horizontalPadding)
+        extras(snapshot, horizontalPadding)
+        uiState.topApps?.let { topApps(it, horizontalPadding) }
+        if (plan.mainDataSize.byteValue > 0) budgetInsights(uiState, horizontalPadding)
+        uiState.activityUsage?.let { activity(it, plan, horizontalPadding) }
     }
+    if (plan?.configured == true) configurePlanItem(plan, onConfigurePlan, horizontalPadding)
 }
 
 private fun LazyListScope.configurePlanItem(
     plan: DataPlan,
-    onConfigurePlan: (DataPlan) -> Unit
+    onConfigurePlan: (DataPlan) -> Unit,
+    horizontalPadding: Dp = 0.dp,
 ) {
     item(key = "configure") {
         val haptic = LocalHapticFeedback.current
         FilledTonalButton(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
             shape = MaterialTheme.shapes.large,
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -425,36 +414,38 @@ private fun LazyListScope.configurePlanItem(
     }
 }
 
-private fun LazyListScope.extras(snapshot: DataPlanSnapshot) {
+private fun LazyListScope.extras(
+    snapshot: DataPlanSnapshot,
+    horizontalPadding: Dp = 0.dp,
+) {
     val activeExtras = snapshot.extras.filter { !it.expired }
     if (activeExtras.isEmpty()) return
 
     item(key = "extras") {
-        CategoryTitleText(stringResource(R.string.extras))
-        Column(
-            modifier = Modifier.animateItem(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            activeExtras.chunked(2).forEach { chunk ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ExtraGraph(
-                        modifier = Modifier
-                            .weight(1f)
-                            .background(colorScheme.surface, MaterialTheme.shapes.medium),
-                        extra = chunk[0]
-                    )
-                    if (chunk.size > 1) {
+        Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
+            CategoryTitleText(stringResource(R.string.extras))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                activeExtras.chunked(2).forEach { chunk ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         ExtraGraph(
                             modifier = Modifier
                                 .weight(1f)
                                 .background(colorScheme.surface, MaterialTheme.shapes.medium),
-                            extra = chunk[1]
+                            extra = chunk[0]
                         )
-                    } else {
-                        Box(Modifier.weight(1f))
+                        if (chunk.size > 1) {
+                            ExtraGraph(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(colorScheme.surface, MaterialTheme.shapes.medium),
+                                extra = chunk[1]
+                            )
+                        } else {
+                            Box(Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -462,9 +453,12 @@ private fun LazyListScope.extras(snapshot: DataPlanSnapshot) {
     }
 }
 
-private fun LazyListScope.usageInsights(uiState: DataPlansUiState) {
+private fun LazyListScope.usageInsights(
+    uiState: DataPlansUiState,
+    horizontalPadding: Dp = 0.dp,
+) {
     item(key = "usage") {
-        Column(Modifier.animateItem()) {
+        Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
             CategoryTitleText(stringResource(R.string.usage))
             Row(
                 modifier = Modifier.height(IntrinsicSize.Max),
@@ -494,9 +488,12 @@ private fun LazyListScope.usageInsights(uiState: DataPlansUiState) {
     }
 }
 
-private fun LazyListScope.budgetInsights(uiState: DataPlansUiState) {
+private fun LazyListScope.budgetInsights(
+    uiState: DataPlansUiState,
+    horizontalPadding: Dp = 0.dp,
+) {
     item(key = "budget") {
-        Column(Modifier.animateItem()) {
+        Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
             CategoryTitleText(stringResource(R.string.budget))
             val metric = LocalSizeMetric.current
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -540,10 +537,16 @@ private fun LazyListScope.budgetInsights(uiState: DataPlansUiState) {
     }
 }
 
-private fun LazyListScope.activity(days: List<ActivityDay>, plan: DataPlan) {
+private fun LazyListScope.activity(
+    days: List<ActivityDay>,
+    plan: DataPlan,
+    horizontalPadding: Dp = 0.dp,
+) {
     item(key = "daily_activity") {
         Column(Modifier.animateItem()) {
-            CategoryTitleText(stringResource(R.string.activity))
+            Box(Modifier.padding(horizontal = horizontalPadding)) {
+                CategoryTitleText(stringResource(R.string.activity))
+            }
             val metric = LocalSizeMetric.current
             var selectedEpochDay by rememberSaveable(plan.hashedSubscriberID) {
                 mutableStateOf<Long?>(null)
@@ -565,6 +568,7 @@ private fun LazyListScope.activity(days: List<ActivityDay>, plan: DataPlan) {
                     periodStart = plan.getStartDate().toLocalDate().takeIf { plan.configured },
                     selectedDate = selectedDay?.date,
                     onSelectDate = { selectedEpochDay = it.toEpochDay() },
+                    contentPadding = PaddingValues(horizontal = horizontalPadding),
                 )
 
                 selectedDay?.let { day ->
@@ -599,9 +603,12 @@ private fun LazyListScope.activity(days: List<ActivityDay>, plan: DataPlan) {
     }
 }
 
-private fun LazyListScope.topApps(topAppsList: List<AppUsage>) {
+private fun LazyListScope.topApps(
+    topAppsList: List<AppUsage>,
+    horizontalPadding: Dp = 0.dp,
+) {
     item(key = "top_apps") {
-        Column(Modifier.animateItem()) {
+        Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
             CategoryTitleText(stringResource(R.string.top_apps))
             AppGraph(topAppsList)
         }

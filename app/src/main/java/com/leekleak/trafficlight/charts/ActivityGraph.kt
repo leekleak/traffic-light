@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -52,6 +55,7 @@ fun ActivityGraph(
     selectedDate: LocalDate?,
     onSelectDate: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     if (data.isEmpty()) return
 
@@ -90,13 +94,16 @@ fun ActivityGraph(
         if (scrollState.maxValue > 0) scrollState.scrollTo(scrollState.maxValue)
     }
 
+    val layoutDirection = LocalLayoutDirection.current
+    val startPadding = contentPadding.calculateStartPadding(layoutDirection)
+
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
         Canvas(
             modifier = Modifier
-                .pointerInput(data, selectedDate, weeks, paddingCells) {
+                .pointerInput(data, selectedDate, weeks, paddingCells, contentPadding) {
                     detectTapGestures { offset ->
                         val cell = CellSize.toPx()
-                        val col = ((offset.x + scrollState.value) / cell).toInt()
+                        val col = ((offset.x + scrollState.value - startPadding.toPx()) / cell).toInt()
                         val row = (offset.y / cell).toInt()
                         if (col !in 0 until weeks || row !in 0..6) return@detectTapGestures
 
@@ -109,6 +116,7 @@ fun ActivityGraph(
                     }
                 }
                 .horizontalScroll(scrollState)
+                .padding(contentPadding)
                 .width(CellSize * weeks)
                 .height(CellSize * 7)
                 .padding(8.dp)
