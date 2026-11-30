@@ -47,14 +47,21 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
 import com.leekleak.core.ui.components.SlideAnimatedVisibility
+import com.leekleak.core.ui.theme.AppTheme
+import com.leekleak.core.ui.theme.card
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formattedParts
 import com.leekleak.core.util.toSp
 import com.leekleak.trafficlight.database.AppUsage
+import com.leekleak.trafficlight.database.DayUsage
+import com.leekleak.trafficlight.model.AppManager.Companion.otherUsersApp
+import com.leekleak.trafficlight.model.AppManager.Companion.removedApp
+import com.leekleak.trafficlight.model.AppManager.Companion.tetheringApp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -167,19 +174,6 @@ fun AppGraph(
                 }
 
                 Row (horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        Modifier
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(if (alternateColor) colorScheme.tertiary else colorScheme.primary)
-                            .width(barWidth)
-                            .height(BarHeight),
-                    ) {
-                        if (labelInsideBar) {
-                            val color = if (alternateColor) colorScheme.onTertiary else colorScheme.onPrimary
-                            Text(font, color, annotatedString)
-                        }
-                    }
-
                     val haptic = LocalHapticFeedback.current
                     val scope = rememberCoroutineScope()
                     val state = iconStates.getValue(usage.app.uid)
@@ -198,6 +192,18 @@ fun AppGraph(
                             }
                     ) {
                         usage.app.GetIcon(Modifier.fillMaxSize())
+                    }
+                    Box(
+                        Modifier
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(if (alternateColor) colorScheme.tertiary else colorScheme.primary)
+                            .width(barWidth)
+                            .height(BarHeight),
+                    ) {
+                        if (labelInsideBar) {
+                            val color = if (alternateColor) colorScheme.onTertiary else colorScheme.onPrimary
+                            Text(font, color, annotatedString)
+                        }
                     }
                     if (!labelInsideBar) {
                         Box(Modifier.height(BarHeight)) {
@@ -227,4 +233,20 @@ private fun BoxScope.Text(
         text = text,
         softWrap = false
     )
+}
+
+private fun sampleAppUsage(): List<AppUsage> = listOf(
+    AppUsage(tetheringApp, DayUsage(usage1 = 1_800_000_000L, usage2 = 320_000_000L)),
+    AppUsage(removedApp, DayUsage(usage1 = 240_000_000L, usage2 = 90_000_000L)),
+    AppUsage(otherUsersApp, DayUsage(usage1 = 96_000_000L, usage2 = 12_000_000L)),
+)
+
+@PreviewLightDark
+@Composable
+private fun AppGraphPreview() {
+    AppTheme {
+        Column(Modifier.background(colorScheme.background)) {
+            AppGraph(data = sampleAppUsage())
+        }
+    }
 }
