@@ -1,6 +1,5 @@
 package com.leekleak.trafficlight.ui.history
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -38,7 +37,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import timber.log.Timber
 import java.time.LocalDate
 
 const val MAX_DAYS = 90
@@ -283,26 +281,13 @@ class HistoryVM(
         }
     }
 
-    suspend fun openPackageSettings(activity: Activity?, uid: Int) {
+    suspend fun packageSettingsIntent(uid: Int): Intent? {
         val app = appManager.getAppForUID(uid)
-        if (app.packageName.isNotEmpty()) {
-            activity?.startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    "package:${app.packageName}".toUri()
-                )
-            )
-        }
-    }
-
-    fun openApp(activity: Activity?, launchIntent: Intent?) {
-        launchIntent?.let {
-            try {
-                activity?.startActivity(it)
-            } catch (e: android.content.ActivityNotFoundException) {
-                Timber.e(e, "App not found for launch intent")
-            }
-        }
+        if (app.packageName.isEmpty()) return null
+        return Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            "package:${app.packageName}".toUri()
+        )
     }
 }
 

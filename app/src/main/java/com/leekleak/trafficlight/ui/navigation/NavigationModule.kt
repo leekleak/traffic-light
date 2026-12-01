@@ -70,8 +70,7 @@ val navigationModule = module {
             updateListQuery = viewModel::updateListQuery,
             persistFilters = viewModel::persistFilters,
             resetFilters = viewModel::resetFilters,
-            openApp = viewModel::openApp,
-            openPackageSettings = viewModel::openPackageSettings,
+            packageSettingsIntent = viewModel::packageSettingsIntent,
         )
     }
     navigation<ToolsKey> { Tools(LocalNavigator.current) }
