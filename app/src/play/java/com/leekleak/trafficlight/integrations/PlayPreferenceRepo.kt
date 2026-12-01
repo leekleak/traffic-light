@@ -1,4 +1,4 @@
-package com.leekleak.play_integration
+package com.leekleak.trafficlight.integrations
 
 import android.content.Context
 import androidx.datastore.core.DataStore

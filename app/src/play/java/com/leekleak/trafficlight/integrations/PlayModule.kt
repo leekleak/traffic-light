@@ -1,4 +1,4 @@
-package com.leekleak.play_integration
+package com.leekleak.trafficlight.integrations
 
 import com.google.android.play.core.review.ReviewManager
 import com.google.android.play.core.review.ReviewManagerFactory

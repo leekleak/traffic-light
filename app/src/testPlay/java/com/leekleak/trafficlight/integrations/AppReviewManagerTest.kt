@@ -1,4 +1,4 @@
-package com.leekleak.play_integration
+package com.leekleak.trafficlight.integrations
 
 import android.app.Activity
 import android.content.Context

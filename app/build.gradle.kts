@@ -168,12 +168,13 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.blur)
     implementation(libs.haze.blur.materials)
-    "playImplementation"(project(":playIntegration"))
+
+    "playImplementation"(libs.review)
+    "playImplementation"(libs.review.ktx)
+    "playImplementation"(project(":iperfIntegration"))
 
     "fullImplementation"(project(":shizukuIntegration"))
-
     "fullImplementation"(project(":iperfIntegration"))
-    "playImplementation"(project(":iperfIntegration"))
 
     implementation(libs.aboutlibraries.core)
     implementation(libs.aboutlibraries.compose.core)
@@ -186,4 +187,5 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }
