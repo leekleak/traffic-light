@@ -9,5 +9,5 @@ import org.koin.plugin.module.dsl.single
 val integrationsModule = module {
     includes(playModule, iperfModule, iperfNavigationModule)
     single<PlayServicesProviderImpl>() bind PlayServicesProvider::class
-    single<ShizukuServicesProviderImpl>() bind ShizukuServicesProvider::class
+    single<BasicShizukuServicesProvider>() bind ShizukuServicesProvider::class
 }

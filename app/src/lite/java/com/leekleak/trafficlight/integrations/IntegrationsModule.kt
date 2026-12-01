@@ -5,5 +5,5 @@ import org.koin.dsl.module
 import org.koin.plugin.module.dsl.single
 
 val integrationsModule = module {
-    single<ShizukuServicesProviderImpl>() bind ShizukuServicesProvider::class
+    single<BasicShizukuServicesProvider>() bind ShizukuServicesProvider::class
 }
