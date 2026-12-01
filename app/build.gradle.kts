@@ -98,6 +98,17 @@ android {
     ndkVersion = "30.0.16248370" // Match with version in iperfIntegration
 }
 
+androidComponents {
+    beforeVariants { variant ->
+        val isProfileVariant = variant.buildType?.startsWith("benchmark") == true ||
+            variant.buildType?.startsWith("nonMinified") == true
+        // only full flavor is used for baseline profiles
+        if (isProfileVariant && variant.flavorName != "full") {
+            variant.enable = false
+        }
+    }
+}
+
 aboutLibraries {
     library {
         duplicationMode = DuplicateMode.MERGE
