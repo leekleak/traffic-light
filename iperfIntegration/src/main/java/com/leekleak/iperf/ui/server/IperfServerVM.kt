@@ -12,6 +12,7 @@ import com.leekleak.iperf.IPerf3Provider
 import com.leekleak.iperf.IperfCallback
 import com.leekleak.iperf.IperfEvent
 import com.leekleak.iperf.IperfEventStore
+import com.leekleak.iperf.IperfSide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,7 +35,7 @@ class IperfServerVM(
     ) {
         val isRunning by iPerf3Provider.running.collectAsState()
         val isStopping by iPerf3Provider.stopping.collectAsState()
-        val events by eventStore.events.collectAsState()
+        val events by eventStore.serverEvents.collectAsState()
 
         IperfServerUIState(
             isIperfRunning = isRunning,
@@ -45,13 +46,13 @@ class IperfServerVM(
 
     fun startTest(context: Context) {
         if (iPerf3Provider.running.value) return
-        eventStore.clear()
+        eventStore.clear(IperfSide.SERVER)
         viewModelScope.launch {
             iPerf3Provider.runTest(
                 arrayOf("-s", "-p", "5201"),
                 object : IperfCallback {
                     override fun onOutput(event: IperfEvent) {
-                        eventStore.add(event)
+                        eventStore.add(IperfSide.SERVER, event)
                     }
 
                     override fun onError(error: String) {

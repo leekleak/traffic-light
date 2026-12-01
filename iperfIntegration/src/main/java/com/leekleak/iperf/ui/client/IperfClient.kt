@@ -74,6 +74,7 @@ import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.DataSizeUnit
 import com.leekleak.core.util.animateAlignmentAsState
 import com.leekleak.core.util.formattedParts
+import com.leekleak.iperf.IperfSide
 import com.leekleak.iperf.data.IPerfEntry
 import com.leekleak.iperf.ui.PlayButton
 import com.leekleak.iperf.ui.logs.IperfLogScreenKey
@@ -277,7 +278,7 @@ fun ClientScreen(
                 exit = fadeOut(tween(300)) + shrinkHorizontally(tween(delayMillis = 300))
             ) {
                 FilledTonalButton(
-                    onClick = { navigator.goTo(IperfLogScreenKey) },
+                    onClick = { navigator.goTo(IperfLogScreenKey(IperfSide.CLIENT)) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.text_snippet), null)

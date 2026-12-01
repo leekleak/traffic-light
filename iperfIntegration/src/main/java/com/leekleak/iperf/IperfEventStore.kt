@@ -4,15 +4,29 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
+enum class IperfSide {
+    CLIENT, SERVER
+}
+
 class IperfEventStore {
-    val events: StateFlow<List<IperfEvent>>
+    val clientEvents: StateFlow<List<IperfEvent>>
         field = MutableStateFlow(emptyList())
 
-    fun add(event: IperfEvent) {
-        events.update { it + event }
+    val serverEvents: StateFlow<List<IperfEvent>>
+        field = MutableStateFlow(emptyList())
+
+    private fun fieldFor(side: IperfSide) = when (side) {
+        IperfSide.CLIENT -> clientEvents
+        IperfSide.SERVER -> serverEvents
     }
 
-    fun clear() {
-        events.value = emptyList()
+    fun clear(side: IperfSide) {
+        fieldFor(side).value = emptyList()
     }
+
+    fun add(side: IperfSide, event: IperfEvent) {
+        fieldFor(side).update { it + event }
+    }
+
+    fun eventsFor(side: IperfSide): StateFlow<List<IperfEvent>> = fieldFor(side)
 }

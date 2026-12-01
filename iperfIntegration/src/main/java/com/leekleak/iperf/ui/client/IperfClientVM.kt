@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.leekleak.core.util.DataSizeUnit
 import com.leekleak.iperf.IPerf3Provider
 import com.leekleak.iperf.IperfEventStore
+import com.leekleak.iperf.IperfSide
 import com.leekleak.iperf.IntervalEvent
 import com.leekleak.iperf.IperfCallback
 import com.leekleak.iperf.IperfEvent
@@ -102,7 +103,7 @@ class IperfClientVM(
     ) {
         val current by inputs.collectAsState()
         val entries by iPerfEntryDao.allEntries.collectAsState(emptyList())
-        val events by eventStore.events.collectAsState()
+        val events by eventStore.clientEvents.collectAsState()
         val isRunning by iPerf3Provider.running.collectAsState()
         val isStopping by iPerf3Provider.stopping.collectAsState()
 
@@ -193,13 +194,13 @@ class IperfClientVM(
     fun startTest(context: Context) {
         val args = uiState.value.arguments ?: return
         if (iPerf3Provider.running.value) return
-        eventStore.clear()
+        eventStore.clear(IperfSide.CLIENT)
         viewModelScope.launch {
             iPerf3Provider.runTest(
                 args,
                 object : IperfCallback {
                     override fun onOutput(event: IperfEvent) {
-                        eventStore.add(event)
+                        eventStore.add(IperfSide.CLIENT, event)
                     }
 
                     override fun onError(error: String) {

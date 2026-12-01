@@ -41,7 +41,7 @@ val iperfModule = module {
     viewModel<IperfClientVM>()
     viewModel<IperfServerVM>()
 
-    navigation<IperfLogScreenKey> {
-        IperfLogScreen(LocalNavigator.current, koinInject<IperfEventStore>().events)
+    navigation<IperfLogScreenKey> { key ->
+        IperfLogScreen(LocalNavigator.current, koinInject<IperfEventStore>().eventsFor(key.side))
     }
 }

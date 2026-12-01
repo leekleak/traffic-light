@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
+import com.leekleak.iperf.IperfSide
 import com.leekleak.iperf.ui.logs.IperfLogScreenKey
 import com.leekleak.core.ui.navigation.Navigator
 import com.leekleak.iperf.ui.PlayButton
@@ -74,7 +75,7 @@ fun ServerScreen(
             exit = fadeOut() + scaleOut()
         ) {
             FilledTonalButton(
-                onClick = { navigator.goTo(IperfLogScreenKey) },
+                onClick = { navigator.goTo(IperfLogScreenKey(IperfSide.SERVER)) },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.text_snippet), null)
