@@ -25,7 +25,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.leekleak.core.R
 import com.leekleak.iperf.ui.logs.IperfLogScreenKey
 import com.leekleak.core.ui.navigation.Navigator
@@ -40,7 +39,6 @@ fun ServerScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState
-    val data by viewModel.data.collectAsStateWithLifecycle()
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -71,12 +69,12 @@ fun ServerScreen(
 
         AnimatedVisibility(
             modifier = Modifier.align(Alignment.BottomCenter),
-            visible = data.isNotEmpty(),
+            visible = uiState.hasLogEvents,
             enter = fadeIn() + scaleIn(),
             exit = fadeOut() + scaleOut()
         ) {
             FilledTonalButton(
-                onClick = { navigator.goTo(IperfLogScreenKey(data, isServer = true)) },
+                onClick = { navigator.goTo(IperfLogScreenKey) },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.text_snippet), null)

@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.leekleak.core.R
 import com.leekleak.core.charts.SpeedGraph
 import com.leekleak.core.ui.components.CategoryTitleSmallText
@@ -187,7 +186,6 @@ fun ClientScreen(
         }
 
         val iPerfRunning = uiState.isIperfRunning
-        val data by viewModel.data.collectAsStateWithLifecycle()
         val graphColor by animateColorAsState(
             if (iPerfRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -275,12 +273,12 @@ fun ClientScreen(
             }
 
             AnimatedVisibility(
-                visible = data.isNotEmpty(),
+                visible = uiState.hasLogEvents,
                 enter = fadeIn() + scaleIn(),
                 exit = fadeOut() + scaleOut()
             ) {
                 FilledTonalButton(
-                    onClick = { navigator.goTo(IperfLogScreenKey(data, isServer = false)) },
+                    onClick = { navigator.goTo(IperfLogScreenKey) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.text_snippet), null)

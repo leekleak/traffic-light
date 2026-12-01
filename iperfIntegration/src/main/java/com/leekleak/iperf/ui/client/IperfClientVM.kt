@@ -10,15 +10,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.leekleak.core.util.DataSizeUnit
 import com.leekleak.iperf.IPerf3Provider
+import com.leekleak.iperf.IperfEventStore
 import com.leekleak.iperf.IntervalEvent
 import com.leekleak.iperf.IperfCallback
 import com.leekleak.iperf.IperfEvent
 import com.leekleak.iperf.data.IPerfEntry
 import com.leekleak.iperf.data.IPerfEntryDao
-import com.leekleak.iperf.ui.logs.IperfLogViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,6 +37,7 @@ data class IperfClientUIState(
     val showEntryDeletion: Boolean = false,
     val editEntry: IPerfEntry? = null,
     val speedData: List<Float> = emptyList(),
+    val hasLogEvents: Boolean = false,
     val isIperfRunning: Boolean = false,
     val isIperfStopping: Boolean = false,
 ) {
@@ -90,12 +90,10 @@ private data class IperfClientInputs(
 class IperfClientVM(
     private val iPerfEntryDao: IPerfEntryDao,
     private val iPerf3Provider: IPerf3Provider,
-) : ViewModel(), IperfLogViewModel {
+    private val eventStore: IperfEventStore,
+) : ViewModel() {
 
     private val inputs = MutableStateFlow(IperfClientInputs())
-
-    override val data: StateFlow<List<IperfEvent>>
-        field = MutableStateFlow(listOf())
 
     val uiState: State<IperfClientUIState> = transform(
         initialValue = IperfClientUIState(),
@@ -104,7 +102,7 @@ class IperfClientVM(
     ) {
         val current by inputs.collectAsState()
         val entries by iPerfEntryDao.allEntries.collectAsState(emptyList())
-        val events by data.collectAsState()
+        val events by eventStore.events.collectAsState()
         val isRunning by iPerf3Provider.running.collectAsState()
         val isStopping by iPerf3Provider.stopping.collectAsState()
 
@@ -125,6 +123,7 @@ class IperfClientVM(
             speedData = events.mapNotNull {
                 (it as? IntervalEvent)?.data?.sum?.bitsPerSecond?.toFloat()
             },
+            hasLogEvents = events.isNotEmpty(),
             isIperfRunning = isRunning,
             isIperfStopping = isStopping,
         )
@@ -191,24 +190,16 @@ class IperfClientVM(
         inputs.update { it.copy(editEntry = entry) }
     }
 
-    fun addIperfEvent(entry: IperfEvent) {
-        data.value += entry
-    }
-
-    fun clearIperfEvents() {
-        data.value = emptyList()
-    }
-
     fun startTest(context: Context) {
         val args = uiState.value.arguments ?: return
         if (iPerf3Provider.running.value) return
-        clearIperfEvents()
+        eventStore.clear()
         viewModelScope.launch {
             iPerf3Provider.runTest(
                 args,
                 object : IperfCallback {
                     override fun onOutput(event: IperfEvent) {
-                        addIperfEvent(event)
+                        eventStore.add(event)
                     }
 
                     override fun onError(error: String) {

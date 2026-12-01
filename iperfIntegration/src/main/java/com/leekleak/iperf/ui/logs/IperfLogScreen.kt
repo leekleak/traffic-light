@@ -60,6 +60,7 @@ import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.toAnnotatedString
 import java.util.Locale
+import kotlinx.coroutines.flow.StateFlow
 
 private val TcpColIdWidth = 50.dp
 private val TcpColIntervalWidth = 75.dp
@@ -114,11 +115,9 @@ private sealed interface IntervalTableRowData {
 @Composable
 fun IperfLogScreen(
     navigator: Navigator,
-    events: List<IperfEvent>,
-    viewModel: IperfLogViewModel,
+    events: StateFlow<List<IperfEvent>>,
 ) {
-    val liveEvents by viewModel.data.collectAsStateWithLifecycle()
-    val displayEvents = liveEvents.ifEmpty { events }
+    val displayEvents by events.collectAsStateWithLifecycle()
     val sizeMetric = LocalSizeMetric.current
     val speedMetric = LocalSpeedMetric.current
 

@@ -11,24 +11,21 @@ import androidx.lifecycle.viewModelScope
 import com.leekleak.iperf.IPerf3Provider
 import com.leekleak.iperf.IperfCallback
 import com.leekleak.iperf.IperfEvent
-import com.leekleak.iperf.ui.logs.IperfLogViewModel
+import com.leekleak.iperf.IperfEventStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class IperfServerUIState(
     val isIperfRunning: Boolean = false,
     val isIperfStopping: Boolean = false,
+    val hasLogEvents: Boolean = false,
 )
 
 class IperfServerVM(
     private val iPerf3Provider: IPerf3Provider,
-) : ViewModel(), IperfLogViewModel {
-
-    override val data: StateFlow<List<IperfEvent>>
-        field = MutableStateFlow(listOf())
+    private val eventStore: IperfEventStore,
+) : ViewModel() {
 
     val uiState: State<IperfServerUIState> = transform(
         initialValue = IperfServerUIState(),
@@ -37,22 +34,24 @@ class IperfServerVM(
     ) {
         val isRunning by iPerf3Provider.running.collectAsState()
         val isStopping by iPerf3Provider.stopping.collectAsState()
+        val events by eventStore.events.collectAsState()
 
         IperfServerUIState(
             isIperfRunning = isRunning,
             isIperfStopping = isStopping,
+            hasLogEvents = events.isNotEmpty(),
         )
     }
 
     fun startTest(context: Context) {
         if (iPerf3Provider.running.value) return
-        clearIperfEvents()
+        eventStore.clear()
         viewModelScope.launch {
             iPerf3Provider.runTest(
                 arrayOf("-s", "-p", "5201"),
                 object : IperfCallback {
                     override fun onOutput(event: IperfEvent) {
-                        addIperfEvent(event)
+                        eventStore.add(event)
                     }
 
                     override fun onError(error: String) {
@@ -71,13 +70,5 @@ class IperfServerVM(
 
     fun stopTest() {
         iPerf3Provider.stopTest()
-    }
-
-    fun addIperfEvent(event: IperfEvent) {
-        data.value += event
-    }
-
-    fun clearIperfEvents() {
-        data.value = emptyList()
     }
 }
