@@ -478,7 +478,6 @@ private fun LazyListScope.usageInsights(
 
                 TrendCard(
                     trend = uiState.trend,
-                    baseColor = colorScheme.surface
                 )
             }
         }
