@@ -4,10 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -249,14 +251,11 @@ fun ClientScreen(
             )
         }
 
-        Row(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(Modifier.align(Alignment.BottomCenter)) {
             AnimatedVisibility(
                 visible = !iPerfRunning,
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut()
+                enter = fadeIn(tween(delayMillis = 300)) + expandHorizontally(tween(300)),
+                exit = fadeOut(tween(300)) + shrinkHorizontally(tween(delayMillis = 300))
             ) {
                 Button(onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -271,11 +270,11 @@ fun ClientScreen(
                     }
                 }
             }
-
+            Spacer(Modifier.width(8.dp))
             AnimatedVisibility(
                 visible = uiState.hasLogEvents,
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut()
+                enter = fadeIn(tween(delayMillis = 300)) + expandHorizontally(tween(300)),
+                exit = fadeOut(tween(300)) + shrinkHorizontally(tween(delayMillis = 300))
             ) {
                 FilledTonalButton(
                     onClick = { navigator.goTo(IperfLogScreenKey) },
