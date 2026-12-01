@@ -17,7 +17,6 @@
     <string name="app_name">Traffic Light: நெட்வொர்க் கண்காணிப்பான்</string>
     <string name="wi_fi">Wi-Fi: %1$s</string>
     <string name="mobile">கைபேசி: %1$s</string>
-    <string name="about">பற்றி</string>
     <string name="speed_unit">வேக அலகு</string>
     <string name="size_unit">அளவு அலகு</string>
     <string name="base_1024">அடிப்படை 1024</string>
@@ -39,7 +38,6 @@
     <string name="appearance">தோற்றம்</string>
     <string name="behavior">நடத்தை</string>
     <string name="donate">நன்கொடை</string>
-    <string name="shizuku_not_running">Shizuku இயங்கவில்லை</string>
     <string name="sim_card">சிம் கார்டு</string>
     <string name="data_plans">டேட்டா திட்டங்கள்</string>
     <string name="configure_plan">திட்டத்தை உள்ளமைக்கவும்</string>
@@ -52,8 +50,6 @@
     <string name="zero_rated_apps">கட்டணமில்லா பயன்பாடுகள்</string>
     <string name="save">சேமி</string>
     <string name="delete">நீக்கு</string>
-    <string name="delete_plan">திட்டத்தை நீக்கு</string>
-    <string name="delete_plan_confirmation">இந்தத் திட்டத்தை நிச்சயமாக நீக்க விரும்புகிறீர்களா? இந்தச் செயலை மீண்டும் மாற்ற முடியாது.</string>
     <string name="cancel">ரத்து செய்</string>
     <string name="no_apps">செயலிகள் இல்லை</string>
     <string name="no_usage_detected">எந்தப் பயன்பாடும் கண்டறியப்படவில்லை</string>
