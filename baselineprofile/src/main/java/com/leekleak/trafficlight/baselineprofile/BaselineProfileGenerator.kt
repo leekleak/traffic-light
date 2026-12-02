@@ -18,7 +18,7 @@ class BaselineProfileGenerator {
 
     @Test
     fun startup() {
-        rule.collect(PACKAGE_NAME, includeInStartupProfile = true) {
+        rule.collect(PACKAGE_NAME, includeInStartupProfile = false) {
             prepareDevice()
 
             pressHome()
