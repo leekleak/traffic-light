@@ -16,13 +16,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
 import com.leekleak.core.ui.theme.card
+import com.leekleak.core.util.enabledAlpha
 
 @Composable
 fun Preference(
@@ -46,7 +46,7 @@ fun Preference(
                 start = if (icon != null || iconContent != null) 8.dp else 16.dp,
                 end = 8.dp,
             )
-            .alpha(if (enabled) 1f else 0.38f),
+            .enabledAlpha(enabled),
     ) {
         if (icon != null || iconContent != null) {
             Box(
@@ -146,7 +146,7 @@ fun NavigatePreferenceIcon(
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
             })
             .padding(18.dp)
-            .alpha(if (enabled) 1f else 0.38f),
+            .enabledAlpha(enabled),
     ) {
         Icon(
             modifier = Modifier.size(24.dp),

@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -151,6 +152,9 @@ fun overlapRatio(range1: ClosedRange<Long>, range2: ClosedRange<Long>): Double {
 
     return overlapLength / (range1Length.toDouble())
 }
+
+fun Modifier.enabledAlpha(enabled: Boolean): Modifier =
+    graphicsLayer { alpha = if (enabled) 1f else 0.38f }
 
 @Composable
 fun Modifier.clearFocusOnTap(): Modifier {

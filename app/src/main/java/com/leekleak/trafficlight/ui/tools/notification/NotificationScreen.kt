@@ -46,7 +46,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -75,6 +74,7 @@ import com.leekleak.core.ui.components.preference.SwitchPreference
 import com.leekleak.core.ui.navigation.Navigator
 import com.leekleak.core.ui.theme.card
 import com.leekleak.core.ui.theme.googleSans
+import com.leekleak.core.util.enabledAlpha
 import com.leekleak.core.util.openLink
 import com.leekleak.trafficlight.ui.navigation.NotificationAdvancedSettingsKey
 import kotlinx.coroutines.launch
@@ -205,7 +205,7 @@ private fun NotificationAccentPreference(
         modifier = Modifier
             .padding(vertical = 2.dp)
             .card()
-            .alpha(if (enabled) 1f else 0.38f)
+            .enabledAlpha(enabled)
             .padding(8.dp)
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -374,7 +374,7 @@ private fun NotificationTypeSelector(
         modifier = Modifier
             .padding(vertical = 2.dp)
             .card()
-            .alpha(if (enabled) 1f else 0.38f)
+            .enabledAlpha(enabled)
     ) {
         HorizontalPager(
             modifier = Modifier.fillMaxWidth(),

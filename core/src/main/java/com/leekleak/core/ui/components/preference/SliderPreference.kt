@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.ui.theme.card
 import com.leekleak.core.ui.theme.googleSans
+import com.leekleak.core.util.enabledAlpha
 import kotlin.math.roundToInt
 
 @Composable
@@ -82,7 +82,7 @@ fun SliderComponent(
         trackRange = 0f..((values.size - 1).coerceAtLeast(0).toFloat()),
     )
 
-    Column(modifier = modifier.alpha(if (enabled) 1f else 0.38f)) {
+    Column(modifier = modifier.enabledAlpha(enabled)) {
         Row(
             modifier = Modifier.padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
