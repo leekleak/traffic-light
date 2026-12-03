@@ -228,7 +228,7 @@ class NetworkUsageManager(
         query1: UsageQuery,
         query2: UsageQuery
     ): List<HourUsage> {
-        val (startDate, endDate) = dateParams.getStartEndDates()
+        val [startDate, endDate] = dateParams.getStartEndDates()
         val startTime = startDate.atStartOfDay().toTimestamp()
         val endTime = endDate.atStartOfDay().toTimestamp()
         val oneHourMilli = 60 * 60 * 1000L
@@ -240,7 +240,7 @@ class NetworkUsageManager(
         val map1 = slots.associateWith { 0L }.toMutableMap()
         val map2 = slots.associateWith { 0L }.toMutableMap()
 
-        for ((usageList, query, map) in listOf(
+        for ([usageList, query, map] in listOf(
             Triple(usage1, query1, map1),
             Triple(usage2, query2, map2),
         )) {

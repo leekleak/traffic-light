@@ -56,7 +56,7 @@ class PermissionManager(
                 appPreferenceRepo.shizukuPermissionGranted,
                 shizukuRunning
             ) { granted, running -> granted to running }
-                .collectLatest { (granted, running) ->
+                .collectLatest { [granted, running] ->
                     if (granted && running) {
                         if (!shizukuServicesProvider.enable()) {
                             appPreferenceRepo.setShizukuPermissionGranted(false)

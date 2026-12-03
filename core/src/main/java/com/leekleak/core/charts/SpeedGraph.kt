@@ -113,7 +113,7 @@ fun SpeedGraph(
         tags.forEach { tag ->
             if (tag.alpha <= 0f) return@forEach
             val point = points.getOrNull(tag.index) ?: return@forEach
-            val (title, value) = tagLayouts[tag.index] ?: return@forEach
+            val [title, value] = tagLayouts[tag.index] ?: return@forEach
 
             drawCircle(color = graphColor, radius = dotRadius, center = point, alpha = tag.alpha)
 

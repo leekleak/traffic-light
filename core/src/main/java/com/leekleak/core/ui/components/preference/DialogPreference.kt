@@ -101,7 +101,7 @@ fun <T> DialogItemSelectPreference(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            values.forEach { (itemValue, label) ->
+            values.forEach { [itemValue, label] ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -108,7 +108,7 @@ class HistoryVM(
             initialValue = List(MAX_DAYS) { ScrollableBarData() },
             refresh, query1, query2,
         ) {
-            val (startDate, endDate) = getDatesForTimespan()
+            val [startDate, endDate] = getDatesForTimespan()
             value = networkUsageManager.daysUsage(
                 startDate = startDate,
                 endDate = endDate,
@@ -133,7 +133,7 @@ class HistoryVM(
                         query2 = query2,
                     )
                 } else {
-                    val (startDate, endDate) = dateParams.getStartEndDates()
+                    val [startDate, endDate] = dateParams.getStartEndDates()
                     networkUsageManager.getAllAppUsage(
                         startStamp = startDate.atStartOfDay().toTimestamp(),
                         endStamp = endDate.atStartOfDay().toTimestamp(),

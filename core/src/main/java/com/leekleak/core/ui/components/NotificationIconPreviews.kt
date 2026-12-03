@@ -41,7 +41,7 @@ fun SpeedIconPreview(
 ) {
     val context = LocalContext.current
     val metric = LocalSpeedMetric.current
-    val (value, unit) = remember(speed, inBits, metric) {
+    val [value, unit] = remember(speed, inBits, metric) {
         val parts = speed.toStringParts(speed = true, inBits = inBits, metric = metric)
         parts.first + parts.second to parts.third
     }
@@ -63,7 +63,7 @@ fun SeparateSpeedIconPreview(
 ) {
     val context = LocalContext.current
     val metric = LocalSpeedMetric.current
-    val (top, bottom) = remember(up, down, inBits, metric) {
+    val [top, bottom] = remember(up, down, inBits, metric) {
         compactSpeed(up, inBits, metric) to compactSpeed(down, inBits, metric)
     }
     val renderer = remember(context) { NotificationIconRenderer(context) }

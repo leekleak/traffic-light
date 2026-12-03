@@ -42,13 +42,13 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
-import com.leekleak.trafficlight.MainActivity
 import com.leekleak.core.R
+import com.leekleak.core.util.DataSize
+import com.leekleak.trafficlight.MainActivity
 import com.leekleak.trafficlight.database.AppPreferenceRepo
 import com.leekleak.trafficlight.database.DataPlan
 import com.leekleak.trafficlight.model.DataPlanManager
 import com.leekleak.trafficlight.ui.theme.backgrounds
-import com.leekleak.core.util.DataSize
 import kotlinx.coroutines.flow.first
 import org.koin.mp.KoinPlatform
 import timber.log.Timber
@@ -81,7 +81,6 @@ class Widget: GlanceAppWidget() {
                     MissingPlanWidgetContent()
                 }
             }
-            return
         }
 
         val dataPlanSnapshot = dataPlanManager.getSnapshot(dataPlan)

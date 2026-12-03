@@ -100,27 +100,27 @@ class DataPlansVM(
     }.distinctUntilChanged()
 
     private val dataSafetyFlow = planFlow.map { pair ->
-        pair?.let { (plan, snapshot) -> dataPlansLogic.getDataSafety(plan, snapshot) }
+        pair?.let { [plan, snapshot] -> dataPlansLogic.getDataSafety(plan, snapshot) }
     }.distinctUntilChanged()
 
     private val todayBudgetFlow = planFlow.map { pair ->
-        pair?.let { (plan, snapshot) -> dataPlansLogic.getRemainingDailyBudgetToday(plan, snapshot) }
+        pair?.let { [plan, snapshot] -> dataPlansLogic.getRemainingDailyBudgetToday(plan, snapshot) }
     }.distinctUntilChanged()
 
     private val remainingDailyBudgetFlow = planFlow.map { pair ->
-        pair?.let { (plan, snapshot) -> dataPlansLogic.getRemainingDailyBudget(plan, snapshot) }
+        pair?.let { [plan, snapshot] -> dataPlansLogic.getRemainingDailyBudget(plan, snapshot) }
     }.distinctUntilChanged()
 
     private val trendFlow = planFlow.map { pair ->
-        pair?.let { (plan, _) -> dataPlansLogic.getTrend(plan) }
+        pair?.let { [plan, _] -> dataPlansLogic.getTrend(plan) }
     }.distinctUntilChanged()
 
     private val activityUsageFlow = planFlow.map { pair ->
-        pair?.let { (plan, _) -> dataPlansLogic.getActivityUsage(plan) }
+        pair?.let { [plan, _] -> dataPlansLogic.getActivityUsage(plan) }
     }.distinctUntilChanged()
 
     private val topAppsFlow = planFlow.map { pair ->
-        pair?.let { (plan, _) -> dataPlansLogic.getTopAppUsage(plan) }
+        pair?.let { [plan, _] -> dataPlansLogic.getTopAppUsage(plan) }
     }.distinctUntilChanged()
 
     @Suppress("UNCHECKED_CAST")

@@ -70,7 +70,7 @@ class DataPlanManager(
     }
 
     suspend fun saveConfiguredPlan(plan: DataPlan): DataPlan = dataMutex.withLock {
-        val (updatedPlan, snapshot) = withContext(Dispatchers.Default) {
+        val [updatedPlan, snapshot] = withContext(Dispatchers.Default) {
             plan.updateUsageAndSnapshot(networkUsageManager)
         }
 
@@ -110,7 +110,7 @@ class DataPlanManager(
         } else {
             plan
         }
-        val (updatedPlan, snapshot) = withContext(Dispatchers.Default) {
+        val [updatedPlan, snapshot] = withContext(Dispatchers.Default) {
             basePlan.updateUsageAndSnapshot(networkUsageManager)
         }
         return DataPlanRefresh(updatedPlan, snapshot)
@@ -162,7 +162,7 @@ class DataPlanManager(
         val results = coroutineScope {
             currentPlans.map { plan ->
                 async(Dispatchers.Default) {
-                    val (updatedPlan, snapshot) = plan.updateUsageAndSnapshot(networkUsageManager)
+                    val [updatedPlan, snapshot] = plan.updateUsageAndSnapshot(networkUsageManager)
                     DataPlanRefresh(updatedPlan, snapshot)
                 }
             }.awaitAll()
@@ -187,7 +187,7 @@ class DataPlanManager(
 
     suspend fun refreshPlan(hashedSubscriberID: String): DataPlanRefresh? = dataMutex.withLock {
         val plan = dao.getByHash(hashedSubscriberID) ?: return@withLock null
-        val (updatedPlan, snapshot) = withContext(Dispatchers.Default) {
+        val [updatedPlan, snapshot] = withContext(Dispatchers.Default) {
             plan.updateUsageAndSnapshot(networkUsageManager)
         }
         if (updatedPlan != plan) {

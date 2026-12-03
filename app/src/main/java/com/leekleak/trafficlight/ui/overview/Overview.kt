@@ -245,7 +245,7 @@ private fun OverviewHero(
             val fontFamily2 = remember(weight, width) { googleSans(weight = weight, width = width + 70f, roundness = 70f) }
 
             val bundledUsage = remember(string) { string to (query.dataType == DataType.Wifi) }
-            AnimatedContent(bundledUsage) { (text, isWifi) ->
+            AnimatedContent(bundledUsage) { [text, isWifi] ->
                 Text(
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
@@ -357,7 +357,7 @@ private fun OverviewItems(navigator: Navigator, uiState: OverviewUiState) {
         val listWithWifi = remember(topAppsList) { topAppsList to (query.dataType == DataType.Wifi) }
         AnimatedContent(
             targetState = listWithWifi
-        ) { (list, isWifi) ->
+        ) { [list, isWifi] ->
             AppGraph(list, isWifi)
         }
     }
