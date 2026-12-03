@@ -5,7 +5,6 @@ import android.app.usage.NetworkStatsManager
 import com.leekleak.core.charts.model.ScrollableBarData
 import com.leekleak.core.util.fromTimestamp
 import com.leekleak.core.util.getName
-import com.leekleak.core.util.overlapRatio
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
@@ -231,46 +230,41 @@ class NetworkUsageManager(
         val [startDate, endDate] = dateParams.getStartEndDates()
         val startTime = startDate.atStartOfDay().toTimestamp()
         val endTime = endDate.atStartOfDay().toTimestamp()
-        val oneHourMilli = 60 * 60 * 1000L
-        val twoHoursMilli = oneHourMilli * 2
 
         val usage1 = getNetworkDataForTypeHourly(startTime, endTime, null, query1.dataType, query1.dataUID.uidQuery)
         val usage2 = getNetworkDataForTypeHourly(startTime, endTime, null, query2.dataType, query2.dataUID.uidQuery)
-        val slots = 0..(endTime - startTime) step twoHoursMilli
-        val map1 = slots.associateWith { 0L }.toMutableMap()
-        val map2 = slots.associateWith { 0L }.toMutableMap()
+        val map1 = mutableMapOf<Int, UsageData>()
+        val map2 = mutableMapOf<Int, UsageData>()
 
         for ([usageList, query, map] in listOf(
             Triple(usage1, query1, map1),
             Triple(usage2, query2, map2),
         )) {
             usageList.forEach { usage ->
-                val stampStart = usage.start.toTimestamp() - startTime
-                val stampEnd = usage.end.toTimestamp() - startTime
-                val bucketRange = stampStart..stampEnd
-
-                for (slot in slots) {
-                    val mapRange = slot..(slot+twoHoursMilli)
-                    val overlap = overlapRatio(bucketRange, mapRange)
-                    map[slot] = map.getValue(slot) + (usage.forDirection(query.dataDirection) * overlap).toLong()
+                map.merge(usage.start.hour, usage) { old, new ->
+                    old.copy(
+                        upload = old.upload + new.upload,
+                        download = old.download + new.download,
+                        start = minOf(old.start, new.start),
+                        end = maxOf(old.end, new.end)
+                    )
                 }
             }
         }
 
-        val start = fromTimestamp(startTime)
-        val result = (0..22 step 2).map { i ->
+        return (map1.keys + map2.keys).sorted().map { hour ->
+            val data1 = map1[hour]
+            val data2 = map2[hour]
             HourUsage(
-                start = start.withHour(i),
-                end = start.withHour(i).plusHours(2),
+                start = listOfNotNull(data1, data2).minOf { it.start },
+                end = listOfNotNull(data1, data2).maxOf { it.end },
                 usage = DayUsage(
                     date = dateParams.day,
-                    usage1 = map1.filter { it.key % (12 * twoHoursMilli) == i * oneHourMilli }.values.sum(),
-                    usage2 = map2.filter { it.key % (12 * twoHoursMilli) == i * oneHourMilli }.values.sum()
+                    usage1 = data1?.forDirection(query1.dataDirection) ?: 0L,
+                    usage2 = data2?.forDirection(query2.dataDirection) ?: 0L
                 ),
             )
         }
-
-        return result
     }
 
     fun daysUsage(

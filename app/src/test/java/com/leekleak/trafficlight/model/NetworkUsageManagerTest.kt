@@ -153,7 +153,7 @@ class NetworkUsageManagerTest {
     }
 
     @Test
-    fun `getAllHourUsage distributes usage into slots`() = runTest {
+    fun `getAllHourUsage groups usage by bucket start hour`() = runTest {
         val dateParams = mockk<DateParams>()
         val start = LocalDate.of(2023, 10, 1)
         val end = start.plusDays(1)
@@ -190,12 +190,14 @@ class NetworkUsageManagerTest {
         val result = networkUsageManager.getAllHourUsage(dateParams, query1, query2)
 
         assertEquals(12, result.size)
-        // First 2-hour slot (00:00 - 02:00) should contain the 2000 bytes
+        // Bar for hour 00 carries the 2000 bytes from the 00:00-02:00 bucket
         assertEquals(2000L, result[0].usage.usage1)
+        assertEquals(start.atTime(0, 0), result[0].start)
+        assertEquals(start.atTime(2, 0), result[0].end)
     }
 
     @Test
-    fun `getAllHourUsage interpolates usage when bucket spans two slots with offset`() = runTest {
+    fun `getAllHourUsage creates bar at bucket's actual start hour`() = runTest {
         val dateParams = mockk<DateParams>()
         val start = LocalDate.of(2023, 10, 1)
         val end = start.plusDays(1)
@@ -234,17 +236,13 @@ class NetworkUsageManagerTest {
         val result = networkUsageManager.getAllHourUsage(dateParams, query1, query2)
         
         /**
-         * Correct Temporal Distribution:
-         * Total Duration: 1h (60m).
-         * Time in Slot 0 (01:15 to 02:00): 45 minutes (75% of 60m).
-         * Time in Slot 1 (02:00 to 02:15): 15 minutes (25% of 60m).
-         * 
-         * For 1000 total bytes:
-         * Expected Slot 0: 750 bytes
-         * Expected Slot 1: 250 bytes
+         * The bucket (01:15 to 02:15) starts during hour 01, so the bar for
+         * hour 01 carries its full 1000 bytes with the bucket's real bounds.
          */
-        assertEquals(750L, result[0].usage.usage1)
-        assertEquals(250L, result[1].usage.usage1)
+        assertEquals(start.atTime(1, 15), result[1].start)
+        assertEquals(start.atTime(2, 15), result[1].end)
+        assertEquals(1000L, result[1].usage.usage1)
+        assertEquals(0L, result[0].usage.usage1)
     }
 
     /**

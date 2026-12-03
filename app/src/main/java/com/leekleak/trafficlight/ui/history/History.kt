@@ -94,11 +94,13 @@ import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.rememberIs24HourFormat
 import com.leekleak.core.util.toLocaleHourOnlyString
+import com.leekleak.core.util.toLocaleHourString
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.DropdownItem
+import com.leekleak.trafficlight.database.HourUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
 import com.leekleak.trafficlight.model.AppManager.Companion.otherUsersApp
@@ -312,35 +314,54 @@ private fun HistoryGraphAndFilters(
                 )
             }
         }
-        ButtonGroup(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(colorScheme.primary)
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            expandedRatio = 0.05f,
-            overflowIndicator = {}
-        ) {
-            iconToggleButton(
-                onSelect = {
-                    updateDateQuery(uiState.dateParams.day, true)
-                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                },
-                text = uiState.dateParams.day.month.getName(TextStyle.FULL),
-                selected = uiState.dateParams.showMonth,
-                weight = 3f,
-                enabled = !hourView,
+        if (hourView) {
+            HourDaySelector(
+                timespanStartDate = uiState.timespanStartDate,
+                selectedDay = uiState.dateParams.day,
+                onSelectDay = { updateDateQuery(it, false) },
             )
-            iconToggleButton(
-                onSelect = {
-                    updateDateQuery(uiState.dateParams.day, false)
-                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                },
-                text = uiState.dateParams.day.dayOfMonth.toString(),
-                selected = !uiState.dateParams.showMonth,
-                weight = 1f
-            )
+        } else {
+            ButtonGroup(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .background(colorScheme.primary)
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                expandedRatio = 0.05f,
+                overflowIndicator = {}
+            ) {
+                iconToggleButton(
+                    onSelect = {
+                        updateDateQuery(uiState.dateParams.day, true)
+                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    },
+                    text = uiState.dateParams.day.month.getName(TextStyle.FULL),
+                    selected = uiState.dateParams.showMonth,
+                    weight = 3f,
+                )
+                iconToggleButton(
+                    onSelect = {
+                        updateDateQuery(uiState.dateParams.day, false)
+                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    },
+                    text = uiState.dateParams.day.dayOfMonth.toString(),
+                    selected = !uiState.dateParams.showMonth,
+                    weight = 1f
+                )
+            }
+        }
+        if (hourView) {
+            uiState.hourList.find { it.start.hour == uiState.selectedHour }?.let { hour ->
+                Text(
+                    text = hour.start.toLocalTime().toLocaleHourString(is24HourFormat) +
+                        " – " + hour.end.toLocalTime().toLocaleHourString(is24HourFormat),
+                    modifier = Modifier.fillMaxWidth(),
+                    color = colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
     }
 }
@@ -867,12 +888,53 @@ private fun sampleHistoryUiState(): HistoryUiState {
     )
 }
 
+private fun sampleHourUiState(): HistoryUiState {
+    val today = LocalDate.now()
+    val hourList = (0 until 24 step 2).map { hour ->
+        val start = today.atTime(hour, 0)
+        HourUsage(
+            start = start,
+            end = start.plusHours(2),
+            usage = DayUsage(
+                date = today,
+                usage1 = 300_000_000L * ((hour * 5) % 7 + 1),
+                usage2 = 150_000_000L * ((hour * 3) % 4 + 1),
+            ),
+        )
+    }
+    return sampleHistoryUiState().copy(
+        listParam = ListParam.HourList,
+        selectedHour = 22,
+        hourList = hourList,
+    )
+}
+
 @PreviewLightDark
 @Composable
 private fun HistoryPreview() {
     AppTheme {
         History(
             uiState = sampleHistoryUiState(),
+            refresh = {},
+            updateDateQuery = { _, _ -> },
+            updateHourQuery = {},
+            updateQuery = { _, _ -> },
+            updateQueryUID = { _, _ -> },
+            updateQueries = { _, _ -> },
+            updateListQuery = {},
+            persistFilters = {},
+            resetFilters = {},
+            packageSettingsIntent = { null },
+        )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun HistoryHourPreview() {
+    AppTheme {
+        History(
+            uiState = sampleHourUiState(),
             refresh = {},
             updateDateQuery = { _, _ -> },
             updateHourQuery = {},

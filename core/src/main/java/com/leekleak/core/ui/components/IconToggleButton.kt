@@ -24,6 +24,69 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+@Composable
+fun toggleButton(
+    text: String? = null,
+    modifier: Modifier = Modifier,
+    showBadge: Boolean = false,
+    enabled: Boolean = true,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    selectedColors: IconButtonColors? = null,
+    unselectedColors: IconButtonColors? = null,
+    icon: @Composable (() -> Unit)? = null,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    val haptic = LocalHapticFeedback.current
+    val press by interactionSource.collectIsPressedAsState()
+
+    // Values grabbed from ShapeTokens
+    val cornerRadius by animateDpAsState(if (press || selected) 8.dp else 16.dp)
+
+    val containerColor by animateColorAsState(targetValue =
+        if (selected) selectedColors?.containerColor ?: colorScheme.primaryContainer
+        else unselectedColors?.containerColor ?: colorScheme.surfaceContainerHigh
+    )
+    val contentColor by animateColorAsState(targetValue =
+        if (selected) selectedColors?.contentColor ?: colorScheme.onPrimaryContainer
+        else unselectedColors?.contentColor ?: colorScheme.onSurfaceVariant
+    )
+    TextButton(
+        modifier = modifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        shape = RoundedCornerShape(cornerRadius),
+        interactionSource = interactionSource,
+        onClick = {
+            onSelect()
+            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+        }
+    ) {
+        @Composable
+        fun content() {
+            Row {
+                icon?.let { it() }
+                text?.let {
+                    Text(
+                        modifier = if (icon != null) Modifier.padding(start = 8.dp) else Modifier,
+                        text = it,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        if (showBadge) {
+            BadgedBox({ Badge() }) {
+                content()
+            }
+        } else content()
+    }
+}
+
 fun ButtonGroupScope.iconToggleButton(
     text: String? = null,
     showBadge: Boolean = false,
@@ -37,55 +100,21 @@ fun ButtonGroupScope.iconToggleButton(
 ) {
     customItem(
         buttonGroupContent = {
-            val haptic = LocalHapticFeedback.current
             val source = remember { MutableInteractionSource() }
-            val press by source.collectIsPressedAsState()
-
-            // Values grabbed from ShapeTokens
-            val cornerRadius by animateDpAsState(if (press || selected) 8.dp else 16.dp)
-
-            val containerColor by animateColorAsState(targetValue =
-                if (selected) selectedColors?.containerColor ?: colorScheme.primaryContainer
-                else unselectedColors?.containerColor ?: colorScheme.surfaceContainerHigh
-            )
-            val contentColor by animateColorAsState(targetValue =
-                if (selected) selectedColors?.contentColor ?: colorScheme.onPrimaryContainer
-                else unselectedColors?.contentColor ?: colorScheme.onSurfaceVariant
-            )
-            TextButton(
-                modifier = Modifier.let { mod -> weight?.let { mod.weight(it) } ?: mod }.animateWidth(source),
+            toggleButton(
+                text = text,
+                modifier = Modifier
+                    .let { mod -> weight?.let { mod.weight(it) } ?: mod }
+                    .animateWidth(source),
+                showBadge = showBadge,
                 enabled = enabled,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = containerColor,
-                    contentColor = contentColor
-                ),
-                shape = RoundedCornerShape(cornerRadius),
+                selected = selected,
+                onSelect = onSelect,
+                selectedColors = selectedColors,
+                unselectedColors = unselectedColors,
+                icon = icon,
                 interactionSource = source,
-                onClick = {
-                    onSelect()
-                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                }
-            ) {
-                @Composable
-                fun content() {
-                    Row {
-                        icon?.let { it() }
-                        text?.let {
-                            Text(
-                                modifier = if (icon!= null) Modifier.padding(start = 8.dp) else Modifier,
-                                text = it,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-                if (showBadge) {
-                    BadgedBox({ Badge() }) {
-                        content()
-                    }
-                } else content()
-            }
+            )
         },
         menuContent = {}
     )
