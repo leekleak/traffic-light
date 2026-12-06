@@ -1,6 +1,5 @@
 package com.leekleak.trafficlight.ui.history
 
-import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.annotation.IntRange
@@ -12,10 +11,9 @@ import androidx.compose.runtime.produceState
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.leekleak.core.R
-import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.BuildConfig
+import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.HistoryPreferenceRepo
@@ -316,13 +314,4 @@ data class DateParams(val day: LocalDate, val timespan: Timespan = Timespan.Day)
 enum class ListParam {
     AppList,
     HourList
-}
-
-fun ListParam.getString(context: Context): String {
-    return context.getString(
-        when (this) {
-            ListParam.AppList -> R.string.app_list
-            ListParam.HourList -> R.string.hour_list
-        }
-    )
 }

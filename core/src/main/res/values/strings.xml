@@ -102,8 +102,9 @@
     <string name="upload">Upload</string>
     <string name="download">Download</string>
     <string name="bidirectional">Bidirectional</string>
-    <string name="app_list">App list</string>
-    <string name="hour_list">Hour list</string>
+    <string name="graph">Graph</string>
+    <string name="day_graph">Day graph</string>
+    <string name="hour_graph">Hour graph</string>
     <string name="nothing_to_show_for_filter">Nothing to show for the selected filter</string>
     <string name="quick_filter">Quick filter</string>
     <string name="persist">Persist</string>

@@ -455,7 +455,6 @@ fun HistoryFilter(
     onDismiss: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
 
     val font = remember { googleSans(weight = 600f) }
 
@@ -496,10 +495,13 @@ fun HistoryFilter(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Text(
-                    text = stringResource(R.string.list),
+                    text = stringResource(R.string.graph),
                     style = MaterialTheme.typography.headlineSmallEmphasized,
                     fontFamily = font
                 )
+
+                val dayGraphText = stringResource(R.string.day_graph)
+                val hourGraphText = stringResource(R.string.hour_graph)
                 ButtonGroup(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(
@@ -511,14 +513,14 @@ fun HistoryFilter(
                 ) {
                     iconToggleButton(
                         onSelect = { updateListQuery(ListParam.AppList) },
-                        text = ListParam.AppList.getString(context),
-                        icon = { Icon(painterResource(R.drawable.apps), null) },
+                        text = dayGraphText,
+                        icon = { Icon(painterResource(R.drawable.query_stats), null) },
                         selected = uiState.listParam == ListParam.AppList,
                         weight = 1f
                     )
                     iconToggleButton(
                         onSelect = { updateListQuery(ListParam.HourList) },
-                        text = ListParam.HourList.getString(context),
+                        text = hourGraphText,
                         icon = { Icon(painterResource(R.drawable.clock_analog), null) },
                         selected = uiState.listParam == ListParam.HourList,
                         weight = 1f
