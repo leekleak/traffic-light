@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -36,9 +38,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.toPath
 import com.leekleak.core.charts.GraphTheme
 import com.leekleak.core.ui.theme.LocalSizeMetric
-import com.leekleak.core.util.DataSize
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.trafficlight.ui.history.Timespan
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +88,18 @@ private fun ScrollableBarGraphContent(
     val gridColor = GraphTheme.gridColor
     val cornerRadius = GraphTheme.cornerRadius
     
+    val selectorRadiusPx = with(density) { 12.dp.toPx() }
+    val selectorPath = remember(selectorRadiusPx) {
+        RoundedPolygon(3, selectorRadiusPx).toPath().asComposePath()
+    }
+    val selectorBrush = remember(selectorRadiusPx, surfaceColor, primaryColor) {
+        Brush.horizontalGradient(
+            colors = listOf(surfaceColor, primaryColor),
+            startX = 0f,
+            endX = selectorRadiusPx,
+        )
+    }
+
     val barAnimation = remember(data.size) { List(data.size) { Animatable(0f) } }
     var selectorOffset by remember { mutableFloatStateOf(0f) }
     val selectorOffsetSnapped = remember { Animatable(0f) }
@@ -106,7 +121,7 @@ private fun ScrollableBarGraphContent(
     val selectorGoal = (canvasWidth)/2 - ((canvasWidth)/2) % barWidth
 
     val metric = LocalSizeMetric.current
-    var currentMax by remember { mutableLongStateOf(data.maxOf { it.y1 + it.y2 }) }
+    var currentMax by remember { mutableLongStateOf(data.maxOfOrNull { it.y1 + it.y2 } ?: 0L) }
 
     var selectorIndex by remember { mutableIntStateOf(data.size-1) }
 
@@ -262,19 +277,17 @@ private fun ScrollableBarGraphContent(
             onBackgroundColor = onBackgroundColor,
             primaryColor = primaryColor,
             secondaryColor = secondaryColor,
-            surfaceColor = surfaceColor,
+            selectorPath = selectorPath,
+            selectorBrush = selectorBrush,
             padding = 0.5.dp.toPx(),
             onBarVisibilityChanged = { i, visible ->
                 if (visible) scope.launch { barAnimation[i].animateTo(1f) }
                 else scope.launch { barAnimation[i].snapTo(0f) }
             },
-            onMaximumChange = {
-                new -> currentMax = DataSize(new).getComparisonValue(metric)
-            },
+            onMaximumChange = { new -> currentMax = new },
             metric = metric,
             selectionMode = selectionMode
         )
-
         barGraphHelper.drawBars(cornerRadius)
         barGraphHelper.drawGrid(textMeasurer)
     }
