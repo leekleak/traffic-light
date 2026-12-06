@@ -67,13 +67,14 @@ internal class ScrollableBarGraphHelper(
     private val gridColor: Color,
     private val backgroundColor: Color,
     private val onBackgroundColor: Color,
+    private val surfaceColor: Color,
     private val primaryColor: Color,
     private val secondaryColor: Color,
     private val padding: Float,
     private val onBarVisibilityChanged: (i: Int, visible: Boolean) -> Unit,
     private val onMaximumChange: (maximum: Long) -> Unit,
     private val metric: Boolean = false,
-    private val monthSelected: Boolean = false
+    private val monthSelected: Boolean = false,
 ) {
     private val visibleIndices = mutableListOf<Int>()
     private val selectedIndex = ((selectorOffset - xOffset) / xItemSpacing).roundToInt()
@@ -126,7 +127,14 @@ internal class ScrollableBarGraphHelper(
         val roundedPolygon = RoundedPolygon(3, 12.dp.toPx())
         translate(selectorOffset + xItemSpacing / 2, size.height + 16.dp.toPx()) {
             rotate(-90f, Offset.Zero) {
-                drawPath(roundedPolygon.toPath().asComposePath(), color = primaryColor)
+                drawPath(
+                    path = roundedPolygon.toPath().asComposePath(),
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(surfaceColor, primaryColor),
+                        startX = 0.dp.toPx(),
+                        endX = 12.dp.toPx(),
+                    )
+                )
             }
         }
 

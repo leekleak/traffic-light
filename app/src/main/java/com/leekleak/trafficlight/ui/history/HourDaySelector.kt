@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
@@ -19,11 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.leekleak.core.ui.components.toggleButton
+import com.leekleak.core.ui.components.ToggleButton
 import com.leekleak.core.util.getName
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -60,12 +63,7 @@ internal fun HourDaySelector(
         }
     }
 
-    Column(
-        Modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(colorScheme.primary)
-            .padding(top = 4.dp)
-    ) {
+    Column(Modifier.padding(top = 4.dp)) {
         MonthLabels(
             months = months,
             dayCount = days.size,
@@ -79,10 +77,11 @@ internal fun HourDaySelector(
             contentPadding = PaddingValues(horizontal = 4.dp)
         ) {
             items(days, key = { it }) { day ->
-                toggleButton(
+                ToggleButton(
                     text = day.dayOfMonth.toString(),
                     selected = day == selectedDay,
                     onSelect = { onSelectDay(day) },
+                    unselectedColors = historyToggleButtonUnselectedColors()
                 )
             }
         }
@@ -102,7 +101,7 @@ private fun MonthLabels(
             months.forEach { [name, _] ->
                 Text(
                     text = name,
-                    color = colorScheme.onPrimary,
+                    color = colorScheme.onSurface,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     softWrap = false,
@@ -148,5 +147,13 @@ private fun MonthLabels(
                 }
             }
         },
+    )
+}
+
+@Composable
+fun historyToggleButtonUnselectedColors(): IconButtonColors {
+    return IconButtonDefaults.iconButtonColors().copy(
+        contentColor = colorScheme.onSurface,
+        containerColor = colorScheme.surfaceContainerHighest
     )
 }

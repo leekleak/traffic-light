@@ -25,9 +25,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun toggleButton(
-    text: String? = null,
+fun ToggleButton(
     modifier: Modifier = Modifier,
+    text: String? = null,
     showBadge: Boolean = false,
     enabled: Boolean = true,
     selected: Boolean,
@@ -101,7 +101,7 @@ fun ButtonGroupScope.iconToggleButton(
     customItem(
         buttonGroupContent = {
             val source = remember { MutableInteractionSource() }
-            toggleButton(
+            ToggleButton(
                 text = text,
                 modifier = Modifier
                     .let { mod -> weight?.let { mod.weight(it) } ?: mod }

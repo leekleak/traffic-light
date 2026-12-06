@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -77,6 +78,7 @@ private fun ScrollableBarGraphContent(
     val secondaryColor = GraphTheme.secondaryColor
     val backgroundColor = GraphTheme.backgroundColor
     val onBackgroundColor = GraphTheme.onBackgroundColor
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
     val gridColor = GraphTheme.gridColor
     val cornerRadius = GraphTheme.cornerRadius
     
@@ -257,6 +259,7 @@ private fun ScrollableBarGraphContent(
             onBackgroundColor = onBackgroundColor,
             primaryColor = primaryColor,
             secondaryColor = secondaryColor,
+            surfaceColor = surfaceColor,
             padding = 0.5.dp.toPx(),
             onBarVisibilityChanged = { i, visible ->
                 if (visible) scope.launch { barAnimation[i].animateTo(1f) }

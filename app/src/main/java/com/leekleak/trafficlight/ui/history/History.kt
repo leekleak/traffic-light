@@ -1,6 +1,7 @@
 package com.leekleak.trafficlight.ui.history
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,6 +91,7 @@ import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.AppTheme
+import com.leekleak.core.ui.theme.card
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.rememberIs24HourFormat
@@ -314,41 +316,51 @@ private fun HistoryGraphAndFilters(
                 )
             }
         }
-        if (hourView) {
-            HourDaySelector(
-                timespanStartDate = uiState.timespanStartDate,
-                selectedDay = uiState.dateParams.day,
-                onSelectDay = { updateDateQuery(it, false) },
-            )
-        } else {
-            ButtonGroup(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .background(colorScheme.primary)
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                expandedRatio = 0.05f,
-                overflowIndicator = {}
-            ) {
-                iconToggleButton(
-                    onSelect = {
-                        updateDateQuery(uiState.dateParams.day, true)
-                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    },
-                    text = uiState.dateParams.day.month.getName(TextStyle.FULL),
-                    selected = uiState.dateParams.showMonth,
-                    weight = 3f,
-                )
-                iconToggleButton(
-                    onSelect = {
-                        updateDateQuery(uiState.dateParams.day, false)
-                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    },
-                    text = uiState.dateParams.day.dayOfMonth.toString(),
-                    selected = !uiState.dateParams.showMonth,
-                    weight = 1f
-                )
+        Box(
+            Modifier.card()
+        ) {
+            AnimatedContent(hourView) {
+                if (it) {
+                    HourDaySelector(
+                        timespanStartDate = uiState.timespanStartDate,
+                        selectedDay = uiState.dateParams.day,
+                        onSelectDay = { day -> updateDateQuery(day, false) },
+                    )
+                } else {
+                    val unselectedColors = historyToggleButtonUnselectedColors()
+                    ButtonGroup(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            4.dp,
+                            Alignment.CenterHorizontally
+                        ),
+                        expandedRatio = 0.05f,
+                        overflowIndicator = {}
+                    ) {
+                        iconToggleButton(
+                            onSelect = {
+                                updateDateQuery(uiState.dateParams.day, true)
+                                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                            },
+                            text = uiState.dateParams.day.month.getName(TextStyle.FULL),
+                            selected = uiState.dateParams.showMonth,
+                            weight = 3f,
+                            unselectedColors = unselectedColors
+                        )
+                        iconToggleButton(
+                            onSelect = {
+                                updateDateQuery(uiState.dateParams.day, false)
+                                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                            },
+                            text = uiState.dateParams.day.dayOfMonth.toString(),
+                            selected = !uiState.dateParams.showMonth,
+                            weight = 1f,
+                            unselectedColors = unselectedColors
+                        )
+                    }
+                }
             }
         }
         if (hourView) {
