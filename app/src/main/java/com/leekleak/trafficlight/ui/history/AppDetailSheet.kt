@@ -33,7 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
-import com.leekleak.core.charts.LineGraph
+import com.leekleak.trafficlight.charts.LineGraph
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.openLink
 import com.leekleak.trafficlight.database.DataType

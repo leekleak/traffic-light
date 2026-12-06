@@ -1,4 +1,4 @@
-package com.leekleak.core.charts.model
+package com.leekleak.trafficlight.charts.model
 
 data class ScrollableBarData(
     val label: String? = null,

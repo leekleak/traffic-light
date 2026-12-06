@@ -1,4 +1,4 @@
-package com.leekleak.core.charts
+package com.leekleak.trafficlight.charts
 
 import android.graphics.Paint
 import androidx.compose.animation.core.Animatable
@@ -29,8 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
-import com.leekleak.core.charts.model.ScrollableBarData
 import com.leekleak.core.util.DataSize
+import com.leekleak.trafficlight.charts.model.ScrollableBarData
+import com.leekleak.trafficlight.ui.history.Timespan
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -74,11 +75,25 @@ internal class ScrollableBarGraphHelper(
     private val onBarVisibilityChanged: (i: Int, visible: Boolean) -> Unit,
     private val onMaximumChange: (maximum: Long) -> Unit,
     private val metric: Boolean = false,
-    private val monthSelected: Boolean = false,
+    private val selectionMode: Timespan = Timespan.Day,
 ) {
     private val visibleIndices = mutableListOf<Int>()
     private val selectedIndex = ((selectorOffset - xOffset) / xItemSpacing).roundToInt()
     internal val metrics = scope.buildMetrics()
+
+    private fun isDayLabelUnderlined(i: Int): Boolean = when (selectionMode) {
+        Timespan.Day -> i == selectedIndex
+        Timespan.Week -> {
+            if (data.isEmpty()) return false
+            val selected = selectedIndex.coerceIn(0, data.lastIndex)
+            var start = selected
+            while (start > 0 && !data[start].highlight) start--
+            val range = if (data[start].highlight) start..minOf(start + 6, data.lastIndex)
+                        else selected..selected
+            return i in range
+        }
+        Timespan.Month -> false
+    }
 
     private fun DrawScope.textPaint(color: Color): Paint {
         return Paint().apply {
@@ -239,7 +254,7 @@ internal class ScrollableBarGraphHelper(
                     xBottomLabel + xOffset,
                     size.height,
                     textPaint(if (data[i].highlight) background else color).apply {
-                        if (!monthSelected && i == selectedIndex) flags = flags or Paint.UNDERLINE_TEXT_FLAG
+                        if (isDayLabelUnderlined(i)) flags = flags or Paint.UNDERLINE_TEXT_FLAG
                     }
                 )
             }
@@ -251,7 +266,9 @@ internal class ScrollableBarGraphHelper(
                 val text = month.name
                 val monthEndIndex = if (i == metrics.monthList.lastIndex) data.size else metrics.monthList[i + 1].startIndex
                 val result = textMeasurer.measure(
-                    if (monthSelected && selectedIndex in month.startIndex until monthEndIndex) {
+                    if (selectionMode == Timespan.Month &&
+                        selectedIndex in month.startIndex until monthEndIndex
+                    ) {
                         buildAnnotatedString {
                             withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(text) }
                         }

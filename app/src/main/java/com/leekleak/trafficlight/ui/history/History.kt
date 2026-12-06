@@ -81,13 +81,11 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.leekleak.core.R
-import com.leekleak.core.charts.LineGraph
-import com.leekleak.core.charts.ScrollableBarGraph
-import com.leekleak.core.charts.model.ScrollableBarData
 import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.SearchField
 import com.leekleak.core.ui.components.ShizukuStoppedTag
+import com.leekleak.core.ui.components.SlideAnimatedVisibility
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.AppTheme
@@ -97,6 +95,9 @@ import com.leekleak.core.util.getName
 import com.leekleak.core.util.rememberIs24HourFormat
 import com.leekleak.core.util.toLocaleHourOnlyString
 import com.leekleak.core.util.toLocaleHourString
+import com.leekleak.trafficlight.charts.LineGraph
+import com.leekleak.trafficlight.charts.ScrollableBarGraph
+import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
@@ -128,7 +129,7 @@ val imageWidth = 32.dp
 fun History(
     uiState: HistoryUiState,
     refresh: () -> Unit,
-    updateDateQuery: (day: LocalDate, showMonth: Boolean) -> Unit,
+    updateDateQuery: (day: LocalDate, timespan: Timespan) -> Unit,
     updateHourQuery: (Int) -> Unit,
     updateQuery: (Int, UsageQuery) -> Unit,
     updateQueryUID: (Int, Int) -> Unit,
@@ -150,6 +151,7 @@ fun History(
     var showFilter by remember { mutableStateOf(false) }
     if (showFilter) HistoryFilter(
         uiState = uiState,
+        updateDateQuery = updateDateQuery,
         updateQuery = updateQuery,
         updateQueryUID = updateQueryUID,
         updateListQuery = updateListQuery,
@@ -285,10 +287,9 @@ fun History(
 @Composable
 private fun HistoryGraphAndFilters(
     uiState: HistoryUiState,
-    updateDateQuery: (day: LocalDate, showMonth: Boolean) -> Unit,
+    updateDateQuery: (day: LocalDate, timespan: Timespan) -> Unit,
     updateHourQuery: (Int) -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
     val is24HourFormat by rememberIs24HourFormat()
     val hourGraphData = remember(uiState.hourList, is24HourFormat) {
         uiState.hourList.map { hour ->
@@ -305,59 +306,35 @@ private fun HistoryGraphAndFilters(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ScrollableBarGraph(
             if (showHourGraph) hourGraphData else uiState.usage,
-            monthSelected = uiState.dateParams.showMonth,
+            selectionMode = uiState.dateParams.timespan,
         ) {
             if (showHourGraph) {
                 uiState.hourList.getOrNull(it)?.let { hour -> updateHourQuery(hour.start.hour) }
             } else {
                 updateDateQuery(
                     uiState.timespanStartDate.plusDays(it.toLong()),
-                    uiState.dateParams.showMonth
+                    uiState.dateParams.timespan
                 )
             }
         }
         Box(
             Modifier.card()
         ) {
-            AnimatedContent(hourView) {
-                if (it) {
+            AnimatedContent(hourView) { hours ->
+                if (hours) {
                     HourDaySelector(
                         timespanStartDate = uiState.timespanStartDate,
                         selectedDay = uiState.dateParams.day,
-                        onSelectDay = { day -> updateDateQuery(day, false) },
+                        onSelectDay = { day -> updateDateQuery(day, Timespan.Day) },
                     )
                 } else {
-                    val unselectedColors = historyToggleButtonUnselectedColors()
-                    ButtonGroup(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            4.dp,
-                            Alignment.CenterHorizontally
-                        ),
-                        expandedRatio = 0.05f,
-                        overflowIndicator = {}
-                    ) {
-                        iconToggleButton(
-                            onSelect = {
-                                updateDateQuery(uiState.dateParams.day, true)
-                                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    Box(Modifier.padding(horizontal = 4.dp)) {
+                        TimespanSelector(
+                            selectedTimespan = uiState.dateParams.timespan,
+                            showWeek = false,
+                            onSelectTimespan = {
+                                updateDateQuery(uiState.dateParams.day, it)
                             },
-                            text = uiState.dateParams.day.month.getName(TextStyle.FULL),
-                            selected = uiState.dateParams.showMonth,
-                            weight = 3f,
-                            unselectedColors = unselectedColors
-                        )
-                        iconToggleButton(
-                            onSelect = {
-                                updateDateQuery(uiState.dateParams.day, false)
-                                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                            },
-                            text = uiState.dateParams.day.dayOfMonth.toString(),
-                            selected = !uiState.dateParams.showMonth,
-                            weight = 1f,
-                            unselectedColors = unselectedColors
                         )
                     }
                 }
@@ -469,6 +446,7 @@ private fun LegendIcons(
 @Composable
 fun HistoryFilter(
     uiState: HistoryUiState,
+    updateDateQuery: (day: LocalDate, timespan: Timespan) -> Unit,
     updateQuery: (Int, UsageQuery) -> Unit,
     updateQueryUID: (Int, Int) -> Unit,
     updateListQuery: (ListParam) -> Unit,
@@ -544,6 +522,12 @@ fun HistoryFilter(
                         icon = { Icon(painterResource(R.drawable.clock_analog), null) },
                         selected = uiState.listParam == ListParam.HourList,
                         weight = 1f
+                    )
+                }
+                SlideAnimatedVisibility(uiState.listParam == ListParam.AppList) {
+                    TimespanSelector(
+                        selectedTimespan = uiState.dateParams.timespan,
+                        onSelectTimespan = { updateDateQuery(uiState.dateParams.day, it) },
                     )
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))

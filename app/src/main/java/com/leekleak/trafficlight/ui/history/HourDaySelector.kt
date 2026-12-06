@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -18,15 +19,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.leekleak.core.R
 import com.leekleak.core.ui.components.ToggleButton
+import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.util.getName
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -85,6 +90,50 @@ internal fun HourDaySelector(
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun TimespanSelector(
+    selectedTimespan: Timespan,
+    onSelectTimespan: (Timespan) -> Unit,
+    modifier: Modifier = Modifier,
+    showWeek: Boolean = true,
+) {
+    val unselectedColors = historyToggleButtonUnselectedColors()
+    val monthText = stringResource(R.string.month)
+    val weekText = stringResource(R.string.week)
+    val dayText = stringResource(R.string.day)
+
+    ButtonGroup(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        expandedRatio = 0.05f,
+        overflowIndicator = {}
+    ) {
+        iconToggleButton(
+            onSelect = { onSelectTimespan(Timespan.Month) },
+            text = monthText,
+            selected = selectedTimespan == Timespan.Month,
+            weight = 1f,
+            unselectedColors = unselectedColors
+        )
+        if (showWeek) {
+            iconToggleButton(
+                onSelect = { onSelectTimespan(Timespan.Week) },
+                text = weekText,
+                selected = selectedTimespan == Timespan.Week,
+                weight = 1f,
+                unselectedColors = unselectedColors
+            )
+        }
+        iconToggleButton(
+            onSelect = { onSelectTimespan(Timespan.Day) },
+            text = dayText,
+            selected = selectedTimespan == Timespan.Day,
+            weight = 1f,
+            unselectedColors = unselectedColors
+        )
     }
 }
 

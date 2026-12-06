@@ -1,4 +1,4 @@
-package com.leekleak.core.charts
+package com.leekleak.trafficlight.charts
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +16,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leekleak.core.charts.GraphTheme
 import com.leekleak.core.ui.theme.historyItemFont
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formatted

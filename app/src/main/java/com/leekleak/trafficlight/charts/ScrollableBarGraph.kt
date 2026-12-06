@@ -1,4 +1,4 @@
-package com.leekleak.core.charts
+package com.leekleak.trafficlight.charts
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -36,9 +36,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.leekleak.core.charts.model.ScrollableBarData
+import com.leekleak.core.charts.GraphTheme
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.util.DataSize
+import com.leekleak.trafficlight.charts.model.ScrollableBarData
+import com.leekleak.trafficlight.ui.history.Timespan
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -46,16 +48,17 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 const val GOOD_BAR_SIZE = 92f
+
 @Composable
 fun ScrollableBarGraph(
     data: List<ScrollableBarData>,
-    monthSelected: Boolean = false,
+    selectionMode: Timespan = Timespan.Day,
     onSelect: (i: Int) -> Unit,
 ) {
     BoxWithConstraints {
         ScrollableBarGraphContent(
             data = data,
-            monthSelected = monthSelected,
+            selectionMode = selectionMode,
             onSelect = onSelect,
             availableWidth = maxWidth,
         )
@@ -65,7 +68,7 @@ fun ScrollableBarGraph(
 @Composable
 private fun ScrollableBarGraphContent(
     data: List<ScrollableBarData>,
-    monthSelected: Boolean,
+    selectionMode: Timespan,
     onSelect: (i: Int) -> Unit,
     availableWidth: Dp,
 ) {
@@ -269,7 +272,7 @@ private fun ScrollableBarGraphContent(
                 new -> currentMax = DataSize(new).getComparisonValue(metric)
             },
             metric = metric,
-            monthSelected = monthSelected
+            selectionMode = selectionMode
         )
 
         barGraphHelper.drawBars(cornerRadius)

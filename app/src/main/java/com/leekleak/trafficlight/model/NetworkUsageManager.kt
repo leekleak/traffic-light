@@ -2,7 +2,7 @@ package com.leekleak.trafficlight.model
 
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
-import com.leekleak.core.charts.model.ScrollableBarData
+import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.core.util.fromTimestamp
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.toTimestamp

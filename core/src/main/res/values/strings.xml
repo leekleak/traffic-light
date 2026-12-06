@@ -238,4 +238,6 @@
     <string name="overlay">Overlay</string>
     <string name="info">Info</string>
     <string name="live_speed_notification_warning">Live speed notification is only visible while the app is closed.</string>
+    <string name="month">Month</string>
+    <string name="week">Week</string>
 </resources>
