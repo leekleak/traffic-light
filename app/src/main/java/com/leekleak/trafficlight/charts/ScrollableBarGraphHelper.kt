@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -48,7 +47,6 @@ internal data class ScrollableBarGraphStyle(
     val primaryColor: Color,
     val secondaryColor: Color,
     val selectorPath: Path,
-    val selectorBrush: Brush,
 )
 
 internal class ScrollableBarGraphHelper(
@@ -337,9 +335,7 @@ internal class ScrollableBarGraphHelper(
 
     private fun DrawScope.drawSelector() {
         translate(selectorOffset + xItemSpacing / 2, size.height + 16.dp.toPx()) {
-            rotate(-90f, Offset.Zero) {
-                drawPath(path = style.selectorPath, brush = style.selectorBrush)
-            }
+            drawPath(path = style.selectorPath, color = style.primaryColor)
         }
     }
 }

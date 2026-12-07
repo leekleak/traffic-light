@@ -16,7 +16,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.leekleak.core.charts.GraphTheme
 import com.leekleak.core.ui.theme.historyItemFont
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formatted
@@ -32,11 +31,11 @@ fun LineGraph(
     val fontSize = 20.sp
     val textPadding = 4.dp.px
 
-    val primaryColor = GraphTheme.primaryColor
-    val secondaryColor = GraphTheme.secondaryColor
-    val onPrimaryColor = GraphTheme.onPrimaryColor
-    val onSecondaryColor = GraphTheme.onSecondaryColor
-    val onBackgroundColor = GraphTheme.onBackgroundColor
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val secondaryColor = MaterialTheme.colorScheme.tertiary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val onSecondaryColor = MaterialTheme.colorScheme.onTertiary
+    val onBackgroundColor = MaterialTheme.colorScheme.onSurface
 
     val textMeasurer = rememberTextMeasurer()
     val font = remember { historyItemFont() }

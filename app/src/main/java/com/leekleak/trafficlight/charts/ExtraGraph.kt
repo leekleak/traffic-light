@@ -22,7 +22,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.leekleak.trafficlight.database.DataPlanExtra
-import com.leekleak.core.charts.GraphTheme
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
@@ -37,9 +36,9 @@ fun ExtraGraph(
     extra: DataPlanExtra,
     showOnlyMax: Boolean = false,
 ) {
-    val primaryColor = GraphTheme.primaryColor
-    val onPrimaryColor = GraphTheme.onPrimaryColor
-    val onBackgroundColor = GraphTheme.onBackgroundColor
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val onBackgroundColor = MaterialTheme.colorScheme.onSurface
 
     val maximum: Long = extra.dataAmount.byteValue
     val used: Long = extra.dataUsed

@@ -37,7 +37,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
-import com.leekleak.core.charts.GraphTheme
+import com.leekleak.core.charts.ShapeHelper
 import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.ui.theme.Theme
 import com.leekleak.core.ui.theme.card
@@ -82,8 +82,8 @@ fun ThemePreference(theme: Theme, enabled: Boolean, onClick: () -> Unit) {
     val cornerRadius = remember { Animatable(radiusSmall) }
     val rotation = remember { Animatable(0f) }
 
-    val shape1 = GraphTheme.wifiShape().toPath()
-    val shape2 = GraphTheme.cellularShape().toPath()
+    val shape1 = ShapeHelper.randomRoundShape().toPath()
+    val shape2 = ShapeHelper.randomSquareShape().toPath()
     val iconScaleSmall = 42.dp.px
     val iconScaleBig = 48.dp.px
     val iconScale = remember { Animatable(iconScaleSmall) }
@@ -184,8 +184,8 @@ fun ThemeAutoPreference(theme: Theme, enabled: Boolean, onClick: () -> Unit) {
     val cornerRadius = remember { Animatable(radiusSmall) }
     val rotation = remember { Animatable(-15f) }
 
-    val shape1 = GraphTheme.wifiShape().toPath()
-    val shape2 = GraphTheme.cellularShape().toPath()
+    val shape1 = ShapeHelper.randomRoundShape().toPath()
+    val shape2 = ShapeHelper.randomSquareShape().toPath()
     val iconScaleSmall = 42.dp.px
     val iconScaleBig = 48.dp.px
     val iconScale = remember { Animatable(iconScaleSmall) }

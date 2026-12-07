@@ -122,7 +122,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.leekleak.core.R
-import com.leekleak.core.charts.GraphTheme.wifiShape
+import com.leekleak.core.charts.ShapeHelper.randomRoundShape
 import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.ui.components.FancyDialog
@@ -1030,7 +1030,7 @@ fun PlanSizeConfig(
             .fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
-        val shape = wifiShape().toPath()
+        val shape = randomRoundShape().toPath()
         val shapeSizeBase = 172.dp.px
         val shapeColor = colorScheme.primaryContainer
         val scale = remember { Animatable(0f) }

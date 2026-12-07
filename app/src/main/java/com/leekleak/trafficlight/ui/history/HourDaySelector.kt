@@ -1,6 +1,5 @@
 package com.leekleak.trafficlight.ui.history
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,8 +10,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
@@ -21,9 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
@@ -73,7 +67,6 @@ internal fun HourDaySelector(
             months = months,
             dayCount = days.size,
             listState = listState,
-            modifier = Modifier.fillMaxWidth(),
         )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
@@ -86,7 +79,6 @@ internal fun HourDaySelector(
                     text = day.dayOfMonth.toString(),
                     selected = day == selectedDay,
                     onSelect = { onSelectDay(day) },
-                    unselectedColors = historyToggleButtonUnselectedColors()
                 )
             }
         }
@@ -100,7 +92,6 @@ internal fun TimespanSelector(
     modifier: Modifier = Modifier,
     showWeek: Boolean = true,
 ) {
-    val unselectedColors = historyToggleButtonUnselectedColors()
     val monthText = stringResource(R.string.month)
     val weekText = stringResource(R.string.week)
     val dayText = stringResource(R.string.day)
@@ -116,7 +107,6 @@ internal fun TimespanSelector(
             text = monthText,
             selected = selectedTimespan == Timespan.Month,
             weight = 1f,
-            unselectedColors = unselectedColors
         )
         if (showWeek) {
             iconToggleButton(
@@ -124,7 +114,6 @@ internal fun TimespanSelector(
                 text = weekText,
                 selected = selectedTimespan == Timespan.Week,
                 weight = 1f,
-                unselectedColors = unselectedColors
             )
         }
         iconToggleButton(
@@ -132,14 +121,12 @@ internal fun TimespanSelector(
             text = dayText,
             selected = selectedTimespan == Timespan.Day,
             weight = 1f,
-            unselectedColors = unselectedColors
         )
     }
 }
 
 @Composable
 private fun MonthLabels(
-    modifier: Modifier = Modifier,
     months: List<Pair<String, Int>>,
     dayCount: Int,
     listState: LazyListState,
@@ -157,7 +144,6 @@ private fun MonthLabels(
                 )
             }
         },
-        modifier = modifier.clipToBounds(),
         measurePolicy = { measurables, constraints ->
             val placeables = measurables.map {
                 it.measure(Constraints(maxWidth = constraints.maxWidth))
@@ -196,13 +182,5 @@ private fun MonthLabels(
                 }
             }
         },
-    )
-}
-
-@Composable
-fun historyToggleButtonUnselectedColors(): IconButtonColors {
-    return IconButtonDefaults.iconButtonColors().copy(
-        contentColor = colorScheme.onSurface,
-        containerColor = colorScheme.surfaceContainerHighest
     )
 }

@@ -17,31 +17,18 @@ import androidx.compose.material3.MaterialShapes.Companion.SoftBurst
 import androidx.compose.material3.MaterialShapes.Companion.Square
 import androidx.compose.material3.MaterialShapes.Companion.Sunny
 import androidx.compose.material3.MaterialShapes.Companion.VerySunny
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.unit.dp
-import com.leekleak.core.util.px
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-object GraphTheme {
-    val wifiShapes = listOf(VerySunny, Sunny, Cookie6Sided, Cookie7Sided,
+object ShapeHelper {
+    val roundShapes = listOf(VerySunny, Sunny, Cookie6Sided, Cookie7Sided,
         Cookie9Sided, Cookie12Sided, Clover8Leaf, Burst, SoftBurst, Flower)
-    val cellularShapes = listOf(Square, Slanted, Arch, Cookie4Sided, Clover4Leaf, PixelCircle)
-
-    val cornerRadius @Composable get() = CornerRadius(12.dp.px)
-    val primaryColor @Composable get() = MaterialTheme.colorScheme.primary
-    val secondaryColor @Composable get() = MaterialTheme.colorScheme.tertiary
-    val onPrimaryColor @Composable get() = MaterialTheme.colorScheme.onPrimary
-    val onSecondaryColor @Composable get() = MaterialTheme.colorScheme.onTertiary
-    val backgroundColor @Composable get() = MaterialTheme.colorScheme.surface
-    val onBackgroundColor @Composable get() = MaterialTheme.colorScheme.onSurface
-    val gridColor @Composable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    val squareShapes = listOf(Square, Slanted, Arch, Cookie4Sided, Clover4Leaf, PixelCircle)
 
     @Composable
-    fun wifiShape() = remember { wifiShapes.random() }
+    fun randomRoundShape() = remember { roundShapes.random() }
 
     @Composable
-    fun cellularShape() = remember { cellularShapes.random() }
+    fun randomSquareShape() = remember { squareShapes.random() }
 }
