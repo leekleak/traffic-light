@@ -1,6 +1,5 @@
 package com.leekleak.trafficlight.charts
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -70,41 +69,49 @@ private val LabelStyle = TextStyle(fontSize = 12.sp)
 private val BarPadding = 0.5.dp
 private val BarCornerRadius = 12.dp
 private val TickLength = 3.dp
+private val GridLineWidth = 1.dp
+private val HighlightPillHeight = 16.sp
+private val HighlightPillInset = 12.sp
+private val HighlightPillCornerRadius = 8.dp
+private val MonthPadding = 4.dp
+private val MonthSpacing = 16.dp
+private val MonthStripeWidth = 1.5.dp
 
 internal fun DrawScope.drawScrollableBarGraph(
     model: ScrollableBarGraphRenderModel,
-    heights: List<Animatable<Float, *>>,
-    stretch: List<Animatable<Float, *>>,
+    state: ScrollableBarGraphState,
     maxLabel: TextLayoutResult,
     selectedIndex: Int,
-    selectorOffset: Float,
-    xOffset: Float,
-    xItemSpacing: Float,
 ) {
     val data = model.data
     val labels = model.labels
     val style = model.style
     val months = model.months
+    val barWidth = state.barWidth
+    val xOffset = state.offset.value
     val gridHeight = size.height - 20.dp.toPx()
     val gridWidth = size.width - 36.dp.toPx()
     val error = ScrollableBarCullingError.toPx()
     val barPadding = BarPadding.toPx()
     val cornerRadius = CornerRadius(BarCornerRadius.toPx())
+    val lineWidth = GridLineWidth.toPx()
 
     fun drawBars() {
-        val path1 = Path()
-        val path2 = Path()
+        val path1 = state.barPath1
+        val path2 = state.barPath2
+        path1.rewind()
+        path2.rewind()
 
         for (i in data.indices) {
-            val x1 = (xItemSpacing * i) + xOffset
-            val x2 = x1 + xItemSpacing
+            val x1 = (barWidth * i) + xOffset
+            val x2 = x1 + barWidth
             if (x2 < -error || x1 > (size.width + error)) continue
 
-            val yOffset = heights[i].value * gridHeight
+            val yOffset = state.heights[i].value * gridHeight
             if (yOffset < 1f) continue
 
             val rect = Rect(
-                top = max(gridHeight - yOffset * stretch[i].value, 0f),
+                top = max(gridHeight - yOffset * state.stretch[i].value, 0f),
                 left = x1 + barPadding,
                 right = x2 - barPadding,
                 bottom = gridHeight - barPadding,
@@ -133,7 +140,7 @@ internal fun DrawScope.drawScrollableBarGraph(
     }
 
     fun drawGridLines() {
-        translate(selectorOffset + xItemSpacing / 2, size.height + 16.dp.toPx()) {
+        translate(state.selectorOffsetSnapped.value + barWidth / 2, size.height + 16.dp.toPx()) {
             drawPath(path = style.selectorPath, color = style.primaryColor)
         }
 
@@ -141,31 +148,35 @@ internal fun DrawScope.drawScrollableBarGraph(
             start = Offset(0f, 0f),
             end = Offset(gridWidth, 0f),
             color = style.gridColor,
-            strokeWidth = 1.dp.toPx(),
+            strokeWidth = lineWidth,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), -xOffset),
         )
 
         drawLine(
             start = Offset(xOffset, gridHeight),
-            end = Offset(xItemSpacing * data.size + xOffset, gridHeight),
+            end = Offset(barWidth * data.size + xOffset, gridHeight),
             color = style.gridColor,
-            strokeWidth = 1.dp.toPx(),
+            strokeWidth = lineWidth,
         )
 
         val tickLength = TickLength.toPx()
         for (i in 0..data.size) {
-            val x = (xItemSpacing * i) + xOffset
+            val x = (barWidth * i) + xOffset
             if (x < -error || x > size.width + error) continue
             drawLine(
                 start = Offset(x, gridHeight + tickLength),
                 end = Offset(x, gridHeight - tickLength),
                 color = style.gridColor,
-                strokeWidth = 1.dp.toPx(),
+                strokeWidth = lineWidth,
             )
         }
     }
 
     fun drawBarLabels() {
+        val pillTop = size.height - HighlightPillInset.toPx()
+        val pillSize = Size(barWidth, HighlightPillHeight.toPx())
+        val pillCorner = CornerRadius(HighlightPillCornerRadius.toPx())
+
         val weekUnderlineRange = if (model.selectionMode != Timespan.Week || data.isEmpty()) {
             null
         } else {
@@ -175,17 +186,17 @@ internal fun DrawScope.drawScrollableBarGraph(
         }
 
         for (i in data.indices) {
-            val x1 = (xItemSpacing * i) + xOffset
-            val x2 = x1 + xItemSpacing
+            val x1 = (barWidth * i) + xOffset
+            val x2 = x1 + barWidth
             if (x2 < -error || x1 > (size.width + error)) continue
 
             val label = data[i].label ?: continue
             if (data[i].highlight) {
                 drawRoundRect(
                     color = style.onBackgroundColor,
-                    topLeft = Offset(x1, size.height - 12.sp.toPx()),
-                    size = Size(xItemSpacing, 16.sp.toPx()),
-                    cornerRadius = CornerRadius(8.dp.toPx()),
+                    topLeft = Offset(x1, pillTop),
+                    size = pillSize,
+                    cornerRadius = pillCorner,
                 )
             }
             val underlined = when (model.selectionMode) {
@@ -198,7 +209,7 @@ internal fun DrawScope.drawScrollableBarGraph(
                 textLayoutResult = result,
                 color = if (data[i].highlight) style.backgroundColor else style.gridColor,
                 topLeft = Offset(
-                    xItemSpacing * (i + 0.5f) + xOffset - result.size.width / 2f,
+                    barWidth * (i + 0.5f) + xOffset - result.size.width / 2f,
                     size.height - result.firstBaseline
                 )
             )
@@ -206,7 +217,11 @@ internal fun DrawScope.drawScrollableBarGraph(
     }
 
     fun drawMonthLabels() {
-        val monthPadding = 4.dp.toPx()
+        val monthPadding = MonthPadding.toPx()
+        val monthSpacing = MonthSpacing.toPx()
+        val monthStripeWidth = MonthStripeWidth.toPx()
+        val monthLabelDrop = 1.dp.toPx()
+        val monthLastOffsetPad = 6 * monthPadding
         var lastVisibility = 1
         var lastOffset = Float.MAX_VALUE
         for (i in months.indices.reversed()) {
@@ -215,25 +230,25 @@ internal fun DrawScope.drawScrollableBarGraph(
             val underlined = model.selectionMode == Timespan.Month &&
                 selectedIndex in startIndex until monthEndIndex
             val result = if (underlined) labels.underlined(name) else labels.plain(name)
-            val yOffset = (-result.size.height).toFloat() / 2f - 1.dp.toPx()
+            val yOffset = (-result.size.height).toFloat() / 2f - monthLabelDrop
 
-            val monthX = (xItemSpacing * startIndex) + xOffset
+            val monthX = (barWidth * startIndex) + xOffset
             val monthVisible = if (monthX <= 0f) -1 else if (monthX >= size.width) 1 else 0
             val snap = lastVisibility != -1 && monthVisible == -1
             var labelX = if (snap && lastOffset != 0f) 0f else monthX
 
-            val diffVsLast = labelX + result.size.width - lastOffset + 16.dp.toPx()
+            val diffVsLast = labelX + result.size.width - lastOffset + monthSpacing
             if (diffVsLast >= 0) labelX -= diffVsLast
 
             lastVisibility = monthVisible
-            lastOffset = labelX - 6 * monthPadding
+            lastOffset = labelX - monthLastOffsetPad
 
             drawLine(
                 start = Offset(labelX - monthPadding, 0f),
                 end = Offset(labelX + monthPadding + result.size.width, 0f),
                 color = style.backgroundColor,
                 alpha = 1f,
-                strokeWidth = 1.5.dp.toPx(),
+                strokeWidth = monthStripeWidth,
             )
 
             val overlapRatio = -(labelX - gridWidth) / result.size.width
@@ -253,12 +268,13 @@ internal fun DrawScope.drawScrollableBarGraph(
     }
 
     fun drawMaxLabel() {
+        val inset = 4.sp.toPx()
         drawText(
             textLayoutResult = maxLabel,
             color = style.gridColor,
             topLeft = Offset(
-                gridWidth + 4.sp.toPx(),
-                4.sp.toPx() - maxLabel.firstBaseline
+                gridWidth + inset,
+                inset - maxLabel.firstBaseline
             ),
         )
     }
