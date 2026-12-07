@@ -87,7 +87,7 @@ private fun ScrollableBarGraphContent(
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
     val gridColor = GraphTheme.gridColor
     val cornerRadius = GraphTheme.cornerRadius
-    
+
     val selectorRadiusPx = with(density) { 12.dp.toPx() }
     val selectorPath = remember(selectorRadiusPx) {
         RoundedPolygon(3, selectorRadiusPx).toPath().asComposePath()
@@ -99,6 +99,16 @@ private fun ScrollableBarGraphContent(
             endX = selectorRadiusPx,
         )
     }
+
+    val graphStyle = ScrollableBarGraphStyle(
+        gridColor = gridColor,
+        backgroundColor = backgroundColor,
+        onBackgroundColor = onBackgroundColor,
+        primaryColor = primaryColor,
+        secondaryColor = secondaryColor,
+        selectorPath = selectorPath,
+        selectorBrush = selectorBrush,
+    )
 
     val barAnimation = remember(data.size) { List(data.size) { Animatable(0f) } }
     var selectorOffset by remember { mutableFloatStateOf(0f) }
@@ -272,13 +282,7 @@ private fun ScrollableBarGraphContent(
             xItemSpacing = barWidth,
             maximum = currentMax,
             selectorOffset = selectorOffsetSnapped.value,
-            gridColor = gridColor,
-            backgroundColor = backgroundColor,
-            onBackgroundColor = onBackgroundColor,
-            primaryColor = primaryColor,
-            secondaryColor = secondaryColor,
-            selectorPath = selectorPath,
-            selectorBrush = selectorBrush,
+            style = graphStyle,
             padding = 0.5.dp.toPx(),
             onBarVisibilityChanged = { i, visible ->
                 if (visible) scope.launch { barAnimation[i].animateTo(1f) }
@@ -288,8 +292,10 @@ private fun ScrollableBarGraphContent(
             metric = metric,
             selectionMode = selectionMode
         )
-        barGraphHelper.drawBars(cornerRadius)
-        barGraphHelper.drawGrid(textMeasurer)
+        with(barGraphHelper) {
+            drawBars(cornerRadius)
+            drawGrid(textMeasurer)
+        }
     }
 }
 
