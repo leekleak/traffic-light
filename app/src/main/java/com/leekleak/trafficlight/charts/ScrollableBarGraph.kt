@@ -28,10 +28,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -54,8 +54,6 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sign
-
-private const val GOOD_BAR_SIZE = 92f
 
 private val SelectorSnapSpring = spring<Float>(
     dampingRatio = Spring.DampingRatioLowBouncy,
@@ -115,8 +113,6 @@ private fun ScrollableBarGraphContent(
     val metric = LocalSizeMetric.current
     val colorScheme = MaterialTheme.colorScheme
 
-    val cornerRadius = CornerRadius(12.dp.px)
-
     val selectorRadiusPx = with(density) { 8.dp.toPx() }
     val selectorPath = remember(selectorRadiusPx) {
         val selectorSize = selectorRadiusPx * 2f
@@ -126,7 +122,8 @@ private fun ScrollableBarGraphContent(
         }
     }
 
-    val graphStyle = remember(colorScheme, selectorPath) {
+    val labels = remember(textMeasurer) { ScrollableBarLabelCache(textMeasurer) }
+    val style = remember(colorScheme, selectorPath) {
         ScrollableBarGraphStyle(
             gridColor = colorScheme.onSurface.copy(alpha = 0.7f),
             backgroundColor = colorScheme.surface,
@@ -136,19 +133,33 @@ private fun ScrollableBarGraphContent(
             selectorPath = selectorPath,
         )
     }
+    val model = remember(data, selectionMode, style, labels) {
+        ScrollableBarGraphRenderModel(
+            data = data,
+            ratios = FloatArray(data.size) { i ->
+                val bar = data[i]
+                if (bar.y1 + bar.y2 != 0L) bar.y1.toFloat() / (bar.y1 + bar.y2) else 0f
+            },
+            months = data.mapIndexedNotNull { i, bar ->
+                bar.monthLabel?.let { MonthLabel(name = it, startIndex = i) }
+            },
+            weekStarts = if (selectionMode == Timespan.Week) {
+                IntArray(data.size) { index ->
+                    var start = index
+                    while (start > 0 && !data[start].highlight) start--
+                    start
+                }
+            } else {
+                IntArray(0)
+            },
+            style = style,
+            labels = labels,
+            selectionMode = selectionMode,
+        )
+    }
 
     val barAnimation = remember(data.size) { List(data.size) { Animatable(0f) } }
     val barHeights = remember(data.size) { List(data.size) { Animatable(0f) } }
-    val ratios = remember(data) {
-        data.map { bar ->
-            if (bar.y1 + bar.y2 != 0L) bar.y1.toFloat() / (bar.y1 + bar.y2) else 0f
-        }
-    }
-    val months = remember(data) {
-        data.mapIndexedNotNull { i, bar ->
-            bar.monthLabel?.let { MonthLabel(name = it, startIndex = i) }
-        }
-    }
 
     var selectorOffset by remember { mutableFloatStateOf(0f) }
     val selectorOffsetSnapped = remember { Animatable(0f) }
@@ -156,27 +167,24 @@ private fun ScrollableBarGraphContent(
 
     // The canvas has 20dp of horizontal padding on each side.
     val canvasWidth = with(density) { (availableWidth - 40.dp).toPx() }
-    val barWidth = remember(canvasWidth) {
-        var barCount = (canvasWidth / GOOD_BAR_SIZE).roundToInt()
+    val barSizePx = 32.dp.px
+    val barWidth = remember(canvasWidth, barSizePx) {
+        var barCount = (canvasWidth / barSizePx).roundToInt().coerceAtLeast(1)
         barCount += if (barCount % 2 == 0) 1 else 0
         canvasWidth / barCount
     }
     val offset = remember(canvasWidth) { Animatable(-barWidth * data.size + canvasWidth) }
 
-    LaunchedEffect(data.size, barWidth, canvasWidth) {
-        offset.snapTo(canvasWidth - barWidth * data.size)
-    }
-
     val selectorGoal = remember(canvasWidth, barWidth) {
         canvasWidth / 2 - (canvasWidth / 2) % barWidth
     }
-    
-    val visibilityError = 64.dp.px
-    val visibleRange by remember(data.size, barWidth, canvasWidth) {
+
+    val cullingError = ScrollableBarCullingError.px
+    val visibleRange by remember(data.size, barWidth, canvasWidth, cullingError) {
         derivedStateOf {
-            val first = ceil((-visibilityError - offset.value - barWidth) / barWidth)
+            val first = ceil((-cullingError - offset.value - barWidth) / barWidth)
                 .toInt().coerceAtLeast(0)
-            val last = floor((canvasWidth + visibilityError - offset.value) / barWidth)
+            val last = floor((canvasWidth + cullingError - offset.value) / barWidth)
                 .toInt().coerceAtMost(data.lastIndex)
             first..last
         }
@@ -189,34 +197,49 @@ private fun ScrollableBarGraphContent(
         }
     }
 
-    LaunchedEffect(data, currentMax) {
-        data.forEachIndexed { index, item ->
-            launch {
-                barHeights[index].animateTo(
-                    (item.y1 + item.y2).toFloat() / currentMax.coerceAtLeast(1L),
-                    tween(),
-                )
-            }
-        }
+    val maxLabel = remember(currentMax, metric, labels) {
+        val [maxValue, _, maxUnit] = DataSize(currentMax).toStringParts(metric = metric)
+        labels.plain("$maxValue $maxUnit")
     }
 
-    LaunchedEffect(data.size, barWidth, canvasWidth) {
-        val effectScope = this
-        snapshotFlow { visibleRange }.collect { range ->
-            for (i in data.indices) {
-                val bar = barAnimation[i]
-                if (i in range) {
-                    if (bar.value == 0f) effectScope.launch { bar.animateTo(1f) }
-                } else if (bar.value == 1f) {
-                    bar.snapTo(0f)
+    LaunchedEffect(data, metric, barWidth, canvasWidth, cullingError) {
+        snapshotFlow { currentMax to visibleRange }.collect { [max, range] ->
+            data.forEachIndexed { index, item ->
+                val target = (item.y1 + item.y2).toFloat() / max.coerceAtLeast(1L)
+                val bar = barHeights[index]
+                if (index in range) {
+                    if (bar.value != target && bar.targetValue != target) {
+                        this@LaunchedEffect.launch { bar.animateTo(target, tween()) }
+                    }
+                } else if (bar.value != target) {
+                    bar.snapTo(target)
                 }
             }
         }
     }
 
-    val currentSelected by remember(barWidth, canvasWidth) {
+    LaunchedEffect(data.size, barWidth, canvasWidth, cullingError) {
+        offset.snapTo(canvasWidth - barWidth * data.size)
+        var previousRange = IntRange.EMPTY
+        snapshotFlow { visibleRange }.collect { range ->
+            for (i in range) {
+                if (i !in previousRange && barAnimation[i].value == 0f) {
+                    this@LaunchedEffect.launch { barAnimation[i].animateTo(1f) }
+                }
+            }
+            for (i in previousRange) {
+                val bar = barAnimation[i]
+                if (i !in range && bar.value == 1f) bar.snapTo(0f)
+            }
+            previousRange = range
+        }
+    }
+
+    val currentSelected by remember(data, barWidth, canvasWidth) {
         derivedStateOf {
-            ((selectorOffsetSnapped.value - offset.value) / barWidth).roundToInt()
+            ((selectorOffsetSnapped.value - offset.value) / barWidth)
+                .roundToInt()
+                .coerceIn(0, data.lastIndex.coerceAtLeast(0))
         }
     }
 
@@ -226,42 +249,30 @@ private fun ScrollableBarGraphContent(
     }
     LaunchedEffect(currentSelected) {
         if (abs(currentSelected - selectorIndex) == 1) {
-            if (selectorIndex in -1..data.size) {
-                haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-            }
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
         selectorIndex = currentSelected
         onSelect(currentSelected)
     }
 
-    fun CoroutineScope.barAnimator(clickOffset: Float, index: Int) {
-        val barOffset = index * barWidth
-        if ((clickOffset - barOffset) in (0f..barWidth)) {
-            launch {
-                val trueTargetValue = offset.targetValue + (canvasWidth / 2 - barOffset - barWidth / 2)
-                val adjustedTargetValue = trueTargetValue.coerceIn(canvasWidth - barWidth * data.size, 0f)
-                val overflow = trueTargetValue - adjustedTargetValue
-                selectorOffset = if (overflow != 0f) selectorGoal - overflow + barWidth / 2 else selectorGoal
-                snapSelectorTo(selectorOffsetSnapped, selectorOffset, barWidth)
-                if (offset.targetValue != adjustedTargetValue) {
-                    offset.animateTo(
-                        targetValue = adjustedTargetValue,
-                        initialVelocity = 200f,
-                        animationSpec = OffsetSnapSpring,
-                    )
-                }
-            }
-        }
-    }
+    val currentData by rememberUpdatedState(data)
+    val currentCanvasWidth by rememberUpdatedState(canvasWidth)
+    val currentBarWidth by rememberUpdatedState(barWidth)
+    val currentSelectorGoal by rememberUpdatedState(selectorGoal)
+    val currentOffset by rememberUpdatedState(offset)
 
     val scrollableState = rememberScrollableState { delta ->
+        val data = currentData
+        val canvasWidth = currentCanvasWidth
+        val barWidth = currentBarWidth
+        val offset = currentOffset
         if (offset.value !in (canvasWidth - barWidth * data.size)..0f) return@rememberScrollableState 0f
         var totalOffset = (offset.value + delta).coerceIn(canvasWidth - barWidth * data.size, 0f)
         var selectorOff = selectorOffset
-        if (selectorOffset * delta.sign > selectorGoal * delta.sign) {
+        if (selectorOffset * delta.sign > currentSelectorGoal * delta.sign) {
             totalOffset = offset.value
-            val threshold = (selectorOff - delta) * delta.sign < selectorGoal * delta.sign
-            selectorOff = if (!threshold) (selectorOff - delta) else selectorGoal
+            val threshold = (selectorOff - delta) * delta.sign < currentSelectorGoal * delta.sign
+            selectorOff = if (!threshold) (selectorOff - delta) else currentSelectorGoal
         } else if (totalOffset != offset.value + delta) {
             totalOffset = offset.value
             selectorOff -= delta
@@ -314,31 +325,47 @@ private fun ScrollableBarGraphContent(
             .height(180.dp)
             .fillMaxWidth()
             .pointerInput(Unit) {
-                detectTapGestures { offset ->
+                detectTapGestures { tap ->
                     scope.launch {
-                        for (i in data.indices) { barAnimator(offset.x, i) }
+                        val data = currentData
+                        val barWidth = currentBarWidth
+                        val canvasWidth = currentCanvasWidth
+                        val offset = currentOffset
+                        val index = floor((tap.x - offset.value) / barWidth).toInt()
+                        if (index !in data.indices) return@launch
+
+                        val trueTargetValue = offset.targetValue +
+                            (canvasWidth / 2 - index * barWidth - barWidth / 2)
+                        val adjustedTargetValue =
+                            trueTargetValue.coerceIn(canvasWidth - barWidth * data.size, 0f)
+                        val overflow = trueTargetValue - adjustedTargetValue
+                        selectorOffset = if (overflow != 0f) {
+                            currentSelectorGoal - overflow + barWidth / 2
+                        } else {
+                            currentSelectorGoal
+                        }
+                        snapSelectorTo(selectorOffsetSnapped, selectorOffset, barWidth)
+                        if (offset.targetValue != adjustedTargetValue) {
+                            offset.animateTo(
+                                targetValue = adjustedTargetValue,
+                                initialVelocity = 200f,
+                                animationSpec = OffsetSnapSpring,
+                            )
+                        }
                     }
                 }
             }
             .scrollable(scrollableState, Orientation.Horizontal, flingBehavior = snapFlingBehavior)
     ) {
         drawScrollableBarGraph(
-            textMeasurer = textMeasurer,
-            data = data,
-            months = months,
-            ratios = ratios,
+            model = model,
             heights = barHeights,
             stretch = barAnimation,
-            maximum = currentMax,
+            maxLabel = maxLabel,
             selectedIndex = currentSelected,
             selectorOffset = selectorOffsetSnapped.value,
             xOffset = offset.value,
             xItemSpacing = barWidth,
-            padding = 0.5.dp.toPx(),
-            cornerRadius = cornerRadius,
-            style = graphStyle,
-            metric = metric,
-            selectionMode = selectionMode,
         )
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -22,10 +23,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.leekleak.core.util.DataSize
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.trafficlight.ui.history.Timespan
 import kotlin.math.max
+
+internal val ScrollableBarCullingError = 64.dp
 
 internal data class MonthLabel(
     val name: String,
@@ -41,29 +43,53 @@ internal data class ScrollableBarGraphStyle(
     val selectorPath: Path,
 )
 
+internal class ScrollableBarGraphRenderModel(
+    val data: List<ScrollableBarData>,
+    val ratios: FloatArray,
+    val months: List<MonthLabel>,
+    val weekStarts: IntArray,
+    val style: ScrollableBarGraphStyle,
+    val labels: ScrollableBarLabelCache,
+    val selectionMode: Timespan,
+)
+
+internal class ScrollableBarLabelCache(private val textMeasurer: TextMeasurer) {
+    private val plainLayouts = HashMap<String, TextLayoutResult>()
+    private val underlinedLayouts = HashMap<String, TextLayoutResult>()
+
+    fun plain(text: String): TextLayoutResult = plainLayouts.getOrPut(text) {
+        textMeasurer.measure(AnnotatedString(text), LabelStyle)
+    }
+
+    fun underlined(text: String): TextLayoutResult = underlinedLayouts.getOrPut(text) {
+        textMeasurer.measure(underlinedLabel(text), LabelStyle)
+    }
+}
+
 private val LabelStyle = TextStyle(fontSize = 12.sp)
+private val BarPadding = 0.5.dp
+private val BarCornerRadius = 12.dp
+private val TickLength = 3.dp
 
 internal fun DrawScope.drawScrollableBarGraph(
-    textMeasurer: TextMeasurer,
-    data: List<ScrollableBarData>,
-    months: List<MonthLabel>,
-    ratios: List<Float>,
+    model: ScrollableBarGraphRenderModel,
     heights: List<Animatable<Float, *>>,
     stretch: List<Animatable<Float, *>>,
-    maximum: Long,
+    maxLabel: TextLayoutResult,
     selectedIndex: Int,
     selectorOffset: Float,
     xOffset: Float,
     xItemSpacing: Float,
-    padding: Float,
-    cornerRadius: CornerRadius,
-    style: ScrollableBarGraphStyle,
-    metric: Boolean,
-    selectionMode: Timespan,
 ) {
+    val data = model.data
+    val labels = model.labels
+    val style = model.style
+    val months = model.months
     val gridHeight = size.height - 20.dp.toPx()
     val gridWidth = size.width - 36.dp.toPx()
-    val error = 64.dp.toPx()
+    val error = ScrollableBarCullingError.toPx()
+    val barPadding = BarPadding.toPx()
+    val cornerRadius = CornerRadius(BarCornerRadius.toPx())
 
     fun drawBars() {
         val path1 = Path()
@@ -79,15 +105,15 @@ internal fun DrawScope.drawScrollableBarGraph(
 
             val rect = Rect(
                 top = max(gridHeight - yOffset * stretch[i].value, 0f),
-                left = x1 + padding,
-                right = x2 - padding,
-                bottom = gridHeight - padding,
+                left = x1 + barPadding,
+                right = x2 - barPadding,
+                bottom = gridHeight - barPadding,
             )
-            val ratio = ratios[i]
+            val ratio = model.ratios[i]
             if (ratio != 0f) {
                 path1.addRoundRect(
                     RoundRect(
-                        rect = rect.copy(top = rect.bottom - (rect.height * ratio) + padding),
+                        rect = rect.copy(top = rect.bottom - (rect.height * ratio) + barPadding),
                         cornerRadius = cornerRadius,
                     ),
                 )
@@ -95,7 +121,7 @@ internal fun DrawScope.drawScrollableBarGraph(
             if (ratio != 1f) {
                 path2.addRoundRect(
                     RoundRect(
-                        rect = rect.copy(bottom = rect.bottom - (rect.height * ratio) - padding),
+                        rect = rect.copy(bottom = rect.bottom - (rect.height * ratio) - barPadding),
                         cornerRadius = cornerRadius,
                     ),
                 )
@@ -126,13 +152,13 @@ internal fun DrawScope.drawScrollableBarGraph(
             strokeWidth = 1.dp.toPx(),
         )
 
+        val tickLength = TickLength.toPx()
         for (i in 0..data.size) {
             val x = (xItemSpacing * i) + xOffset
-            val yStart = gridHeight + if (i == 0 || i == data.size) 12 else 6
-            val yEnd = gridHeight - if (i == 0 || i == data.size) 12 else 6
+            if (x < -error || x > size.width + error) continue
             drawLine(
-                start = Offset(x, yStart),
-                end = Offset(x, yEnd),
+                start = Offset(x, gridHeight + tickLength),
+                end = Offset(x, gridHeight - tickLength),
                 color = style.gridColor,
                 strokeWidth = 1.dp.toPx(),
             )
@@ -140,7 +166,13 @@ internal fun DrawScope.drawScrollableBarGraph(
     }
 
     fun drawBarLabels() {
-        val weekRange = if (selectionMode == Timespan.Week) selectedWeekRange(data, selectedIndex) else null
+        val weekUnderlineRange = if (model.selectionMode != Timespan.Week || data.isEmpty()) {
+            null
+        } else {
+            val selected = selectedIndex.coerceIn(0, data.lastIndex)
+            val start = model.weekStarts[selected]
+            start..minOf(start + 6, data.lastIndex)
+        }
 
         for (i in data.indices) {
             val x1 = (xItemSpacing * i) + xOffset
@@ -156,12 +188,12 @@ internal fun DrawScope.drawScrollableBarGraph(
                     cornerRadius = CornerRadius(8.dp.toPx()),
                 )
             }
-            val underlined = when (selectionMode) {
+            val underlined = when (model.selectionMode) {
                 Timespan.Day -> i == selectedIndex
-                Timespan.Week -> weekRange != null && i in weekRange
+                Timespan.Week -> weekUnderlineRange != null && i in weekUnderlineRange
                 Timespan.Month -> false
             }
-            val result = textMeasurer.measure(underlinedLabel(label, underlined), LabelStyle)
+            val result = if (underlined) labels.underlined(label) else labels.plain(label)
             drawText(
                 textLayoutResult = result,
                 color = if (data[i].highlight) style.backgroundColor else style.gridColor,
@@ -180,13 +212,9 @@ internal fun DrawScope.drawScrollableBarGraph(
         for (i in months.indices.reversed()) {
             val (name, startIndex) = months[i]
             val monthEndIndex = if (i == months.lastIndex) data.size else months[i + 1].startIndex
-            val result = textMeasurer.measure(
-                underlinedLabel(
-                    name,
-                    selectionMode == Timespan.Month && selectedIndex in startIndex until monthEndIndex
-                ),
-                LabelStyle
-            )
+            val underlined = model.selectionMode == Timespan.Month &&
+                selectedIndex in startIndex until monthEndIndex
+            val result = if (underlined) labels.underlined(name) else labels.plain(name)
             val yOffset = (-result.size.height).toFloat() / 2f - 1.dp.toPx()
 
             val monthX = (xItemSpacing * startIndex) + xOffset
@@ -223,13 +251,8 @@ internal fun DrawScope.drawScrollableBarGraph(
             }
         }
     }
-    
+
     fun drawMaxLabel() {
-        val [maxValue, _, maxUnit] = DataSize(maximum).toStringParts(metric = metric)
-        val maxLabel = textMeasurer.measure(
-            AnnotatedString("$maxValue $maxUnit"),
-            LabelStyle
-        )
         drawText(
             textLayoutResult = maxLabel,
             color = style.gridColor,
@@ -247,19 +270,7 @@ internal fun DrawScope.drawScrollableBarGraph(
     drawMaxLabel()
 }
 
-private fun selectedWeekRange(data: List<ScrollableBarData>, selectedIndex: Int): IntRange {
-    if (data.isEmpty()) return IntRange.EMPTY
-    val selected = selectedIndex.coerceIn(0, data.lastIndex)
-    var start = selected
-    while (start > 0 && !data[start].highlight) start--
-    return if (data[start].highlight) start..minOf(start + 6, data.lastIndex) else selected..selected
-}
-
-private fun underlinedLabel(text: String, underlined: Boolean): AnnotatedString =
-    if (underlined) {
-        buildAnnotatedString {
-            withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(text) }
-        }
-    } else {
-        AnnotatedString(text)
+private fun underlinedLabel(text: String): AnnotatedString =
+    buildAnnotatedString {
+        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(text) }
     }
