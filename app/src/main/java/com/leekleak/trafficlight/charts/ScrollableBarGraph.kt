@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -168,9 +169,11 @@ private fun ScrollableBarGraphContent(
         }
     }
 
-    val maxLabel = remember(currentMax, metric) {
-        val [maxValue, _, maxUnit] = DataSize(currentMax).toStringParts(metric = metric)
-        labels.plain("$maxValue $maxUnit")
+    val maxLabel by remember(data, metric, barWidth, canvasWidth, labels) {
+        derivedStateOf {
+            val [maxValue, _, maxUnit] = DataSize(currentMax).toStringParts(metric = metric)
+            labels.plain("$maxValue $maxUnit")
+        }
     }
 
     LaunchedEffect(data, metric, barWidth, canvasWidth, cullingError) {
@@ -215,12 +218,16 @@ private fun ScrollableBarGraphContent(
     }
 
     var selectorIndex by remember(data.size) { mutableIntStateOf(data.size - 1) }
-    LaunchedEffect(currentSelected) {
-        if (currentSelected != selectorIndex) {
-            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+
+    LaunchedEffect(data, barWidth, canvasWidth) {
+        snapshotFlow { currentSelected }.collect {
+            if (it != selectorIndex) {
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            }
+            selectorIndex = it
+            currentOnSelect(it)
         }
-        selectorIndex = currentSelected
-        onSelect(currentSelected)
     }
 
     val scrollableState = remember(state) {
