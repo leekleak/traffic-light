@@ -89,7 +89,6 @@ import com.leekleak.core.ui.components.SlideAnimatedVisibility
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.AppTheme
-import com.leekleak.core.ui.theme.card
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.rememberIs24HourFormat
@@ -303,7 +302,7 @@ private fun HistoryGraphAndFilters(
     val hourView = uiState.listParam == ListParam.HourList
     val showHourGraph = hourView && hourGraphData.isNotEmpty()
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScrollableBarGraph(
             if (showHourGraph) hourGraphData else uiState.usage,
             selectionMode = uiState.dateParams.timespan,
