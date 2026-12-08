@@ -3,6 +3,7 @@ package com.leekleak.trafficlight.ui.overview
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
+import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.DataUID
 import com.leekleak.trafficlight.model.NetworkUsageManager
@@ -95,7 +96,7 @@ class OverviewLogicTest {
 
         coEvery {
             networkUsageManager.getAllAppUsage(capture(startStamp), any(), any(), any())
-        } returns emptyList()
+        } returns TimespanUsage()
 
         OverviewLogic(networkUsageManager).getTopAppUsage(usageQuery(), OverviewRange.Month)
 
