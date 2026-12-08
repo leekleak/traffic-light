@@ -67,7 +67,8 @@
     <string name="day">Day</string>
     <string name="time">Time</string>
     <string name="length">Length</string>
-    <string name="days">days</string>
+    <string name="days">Days</string>
+    <string name="n_days">days</string>
     <string name="add_widget">Add widget</string>
     <string name="configured_plans">Configured plans</string>
     <string name="data_plan_widget_description">Track your data plans on your home screen</string>
@@ -105,6 +106,7 @@
     <string name="graph">Graph</string>
     <string name="day_graph">Day graph</string>
     <string name="hour_graph">Hour graph</string>
+    <string name="hours">Hours</string>
     <string name="nothing_to_show_for_filter">Nothing to show for the selected filter</string>
     <string name="quick_filter">Quick filter</string>
     <string name="persist">Persist</string>
@@ -239,6 +241,6 @@
     <string name="overlay">Overlay</string>
     <string name="info">Info</string>
     <string name="live_speed_notification_warning">Live speed notification is only visible while the app is closed.</string>
-    <string name="month">Month</string>
-    <string name="week">Week</string>
+    <string name="months">Months</string>
+    <string name="weeks">Weeks</string>
 </resources>

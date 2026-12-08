@@ -28,11 +28,8 @@ import com.leekleak.trafficlight.model.NetworkUsageManager
 import com.leekleak.trafficlight.model.PermissionManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -47,7 +44,6 @@ const val MAX_MONTHS = 4
 private data class HistoryInputs(
     val query1: UsageQuery = UsageQuery(DataType.Mobile),
     val query2: UsageQuery = UsageQuery(DataType.Wifi),
-    val listParam: ListParam = ListParam.AppList,
     val dateParams: DateParams = DateParams(LocalDate.now(), Timespan.Day),
     val selectedHour: Int = 22,
 )
@@ -56,7 +52,6 @@ data class HistoryUiState(
     val usage: List<ScrollableBarData> = List(MAX_DAYS) { ScrollableBarData() },
     val query1: UsageQuery = UsageQuery(DataType.Mobile),
     val query2: UsageQuery = UsageQuery(DataType.Wifi),
-    val listParam: ListParam = ListParam.AppList,
     val dateParams: DateParams = DateParams(LocalDate.now(), Timespan.Day),
     val selectedHour: Int = 22,
     val filtersChanged: Boolean = false,
@@ -94,7 +89,6 @@ class HistoryVM(
         val current by inputs.collectAsState(HistoryInputs())
         val query1 = current.query1
         val query2 = current.query2
-        val listParam = current.listParam
         val dateParams = current.dateParams
         val selectedHour = current.selectedHour
         val appFiltered = query1.dataUID.uidQuery != null || query2.dataUID.uidQuery != null
@@ -102,7 +96,7 @@ class HistoryVM(
 
         val savedQuery1 by prefs.query1.collectAsState(UsageQuery(DataType.Mobile))
         val savedQuery2 by prefs.query2.collectAsState(UsageQuery(DataType.Wifi))
-        val savedListParam by prefs.listParam.collectAsState(ListParam.AppList)
+        val savedTimespan by prefs.timespan.collectAsState(Timespan.Day)
 
         val shizukuPermissionGranted by permissionManager.shizukuPermissionGranted.collectAsState()
         val shizukuRunning by permissionManager.shizukuRunning.collectAsState()
@@ -110,7 +104,7 @@ class HistoryVM(
         val usage by produceState(
             initialValue = List(
                 when (dateParams.timespan) {
-                    Timespan.Day -> MAX_DAYS
+                    Timespan.Day, Timespan.Hour -> MAX_DAYS
                     Timespan.Week -> MAX_WEEKS
                     Timespan.Month -> MAX_MONTHS
                 }
@@ -137,6 +131,7 @@ class HistoryVM(
                     usageQuery1 = query1,
                     usageQuery2 = query2,
                 )
+                Timespan.Hour -> flowOf(emptyList())
             }.first()
         }
 
@@ -145,9 +140,9 @@ class HistoryVM(
         } else {
             val list by produceState(
                 initialValue = TimespanUsage(),
-                refresh, dateParams, query1, query2, listParam, selectedHour
+                refresh, dateParams, query1, query2, selectedHour
             ) {
-                value = if (listParam == ListParam.HourList) {
+                value = if (dateParams.timespan == Timespan.Hour) {
                     val spanStart = dateParams.day.atTime(selectedHour, 0)
                     networkUsageManager.getAllAppUsage(
                         startStamp = spanStart.toTimestamp(),
@@ -168,7 +163,7 @@ class HistoryVM(
             list
         }
 
-        val hourList: List<HourUsage> = if (listParam == ListParam.HourList) {
+        val hourList: List<HourUsage> = if (dateParams.timespan == Timespan.Hour) {
             val list by produceState(emptyList(), refresh, dateParams, query1, query2) {
                 value = networkUsageManager.getAllHourUsage(dateParams, query1, query2)
             }
@@ -185,12 +180,11 @@ class HistoryVM(
             usage = usage,
             query1 = query1,
             query2 = query2,
-            listParam = listParam,
             dateParams = dateParams,
             selectedHour = selectedHour,
             filtersChanged = (query1 != savedQuery1) ||
                 (query2 != savedQuery2) ||
-                (listParam != savedListParam),
+                (dateParams.timespan != savedTimespan),
             timespanUsage = timespanUsage,
             appDirectory = appDirectory,
             hourList = hourList,
@@ -204,26 +198,15 @@ class HistoryVM(
         viewModelScope.launch {
             val savedQuery1 = prefs.query1.first()
             val savedQuery2 = prefs.query2.first()
-            val savedListParam = prefs.listParam.first()
+            val savedTimespan = prefs.timespan.first()
             inputs.update {
                 it.copy(
                     query1 = savedQuery1,
                     query2 = savedQuery2,
-                    listParam = savedListParam,
+                    dateParams = it.dateParams.copy(timespan = savedTimespan),
                 )
             }
         }
-        inputs
-            .map { it.listParam == ListParam.HourList }
-            .distinctUntilChanged()
-            .onEach { hourView ->
-                if (hourView) {
-                    inputs.update {
-                        it.copy(dateParams = it.dateParams.copy(timespan = Timespan.Day))
-                    }
-                }
-            }
-            .launchIn(viewModelScope)
     }
 
     fun refresh() {
@@ -236,7 +219,7 @@ class HistoryVM(
     fun getDatesForTimespan(timespan: Timespan = Timespan.Day): Pair<LocalDate, LocalDate> {
         val now = LocalDate.now().plusDays(1)
         return when (timespan) {
-            Timespan.Day -> now.minusDays(MAX_DAYS.toLong()) to now
+            Timespan.Day, Timespan.Hour -> now.minusDays(MAX_DAYS.toLong()) to now
             Timespan.Week -> {
                 val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
                 now.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
@@ -277,36 +260,29 @@ class HistoryVM(
         day: LocalDate = inputs.value.dateParams.day,
         timespan: Timespan = inputs.value.dateParams.timespan,
     ) {
-        inputs.update {
-            val span = if (it.listParam == ListParam.HourList) Timespan.Day else timespan
-            it.copy(dateParams = DateParams(day, span))
-        }
+        inputs.update { it.copy(dateParams = DateParams(day, timespan)) }
     }
 
     fun updateHourQuery(hour: Int) {
         inputs.update { it.copy(selectedHour = hour) }
     }
 
-    fun updateListQuery(newList: ListParam = inputs.value.listParam) {
-        inputs.update { it.copy(listParam = newList) }
-    }
-
     fun persistFilters() {
         val current = inputs.value
         viewModelScope.launch { prefs.saveQuery(1, current.query1) }
         viewModelScope.launch { prefs.saveQuery(2, current.query2) }
-        viewModelScope.launch { prefs.saveListParam(current.listParam) }
+        viewModelScope.launch { prefs.saveTimespan(current.dateParams.timespan) }
     }
 
     fun resetFilters() = viewModelScope.launch {
         val savedQuery1 = prefs.query1.first()
         val savedQuery2 = prefs.query2.first()
-        val savedListParam = prefs.listParam.first()
+        val savedTimespan = prefs.timespan.first()
         inputs.update {
             it.copy(
                 query1 = savedQuery1,
                 query2 = savedQuery2,
-                listParam = savedListParam,
+                dateParams = it.dateParams.copy(timespan = savedTimespan),
             )
         }
     }
@@ -321,12 +297,12 @@ class HistoryVM(
     }
 }
 
-enum class Timespan { Day, Week, Month }
+enum class Timespan { Day, Week, Month, Hour }
 
 data class DateParams(val day: LocalDate, val timespan: Timespan = Timespan.Day) {
     fun getStartEndDates(): Pair<LocalDate, LocalDate> {
         return when (timespan) {
-            Timespan.Day -> Pair(day, day.plusDays(1))
+            Timespan.Day, Timespan.Hour -> Pair(day, day.plusDays(1))
             Timespan.Week -> {
                 val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
                 val start = day.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
@@ -338,9 +314,4 @@ data class DateParams(val day: LocalDate, val timespan: Timespan = Timespan.Day)
             }
         }
     }
-}
-
-enum class ListParam {
-    AppList,
-    HourList
 }

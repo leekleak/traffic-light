@@ -67,7 +67,6 @@ val navigationModule = module {
             updateQuery = viewModel::updateQuery,
             updateQueryUID = viewModel::updateQueryUID,
             updateQueries = viewModel::updateQueries,
-            updateListQuery = viewModel::updateListQuery,
             persistFilters = viewModel::persistFilters,
             resetFilters = viewModel::resetFilters,
             packageSettingsIntent = viewModel::packageSettingsIntent,

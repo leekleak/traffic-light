@@ -1,7 +1,6 @@
 package com.leekleak.trafficlight.ui.history
 
 import android.content.Intent
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,7 +38,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -92,8 +90,6 @@ import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.SearchField
 import com.leekleak.core.ui.components.ShizukuStoppedTag
-import com.leekleak.core.ui.components.SlideAnimatedVisibility
-import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
@@ -143,7 +139,6 @@ fun History(
     updateQuery: (Int, UsageQuery) -> Unit,
     updateQueryUID: (Int, Int) -> Unit,
     updateQueries: (UsageQuery, UsageQuery) -> Unit,
-    updateListQuery: (ListParam) -> Unit,
     persistFilters: () -> Unit,
     resetFilters: () -> Unit,
     packageSettingsIntent: suspend (Int) -> Intent?,
@@ -163,7 +158,6 @@ fun History(
         updateDateQuery = updateDateQuery,
         updateQuery = updateQuery,
         updateQueryUID = updateQueryUID,
-        updateListQuery = updateListQuery,
         persistFilters = persistFilters,
         resetFilters = resetFilters,
     ) { showFilter = false }
@@ -309,50 +303,36 @@ private fun HistoryGraphAndFilters(
             )
         }
     }
-    val hourView = uiState.listParam == ListParam.HourList
-    val showHourGraph = hourView && hourGraphData.isNotEmpty()
+    val hourView = uiState.dateParams.timespan == Timespan.Hour
 
     Column(
-        modifier = Modifier.padding(bottom = 8.dp),
+        modifier = Modifier.padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        AnimatedContent(hourView) { hours ->
-            if (hours) {
-                HourDaySelector(
-                    timespanStartDate = uiState.timespanStartDate,
-                    selectedDay = uiState.dateParams.day,
-                    onSelectDay = { day -> updateDateQuery(day, Timespan.Day) },
-                )
-            } else {
-                Box(Modifier.padding(horizontal = 4.dp)) {
-                    TimespanSelector(
-                        selectedTimespan = uiState.dateParams.timespan,
-                        showWeek = false,
-                        onSelectTimespan = {
-                            updateDateQuery(uiState.dateParams.day, it)
-                        },
-                    )
-                }
-            }
-        }
         ScrollableBarGraph(
-            data = if (showHourGraph) hourGraphData else uiState.usage,
+            data = if (hourView) hourGraphData else uiState.usage,
             minBarWidth = when (uiState.dateParams.timespan) {
                 Timespan.Month -> 104.dp
                 Timespan.Week -> 56.dp
                 else -> 32.dp
             },
         ) {
-            if (showHourGraph) {
-                uiState.hourList.getOrNull(it)?.let { hour -> updateHourQuery(hour.start.hour) }
-            } else {
-                val index = it.toLong()
-                val day = when (uiState.dateParams.timespan) {
-                    Timespan.Day -> uiState.timespanStartDate.plusDays(index)
-                    Timespan.Week -> uiState.timespanStartDate.plusWeeks(index)
-                    Timespan.Month -> uiState.timespanStartDate.plusMonths(index)
+            when (uiState.dateParams.timespan) {
+                Timespan.Hour -> uiState.hourList.getOrNull(it)?.let { hour ->
+                    updateHourQuery(hour.start.hour)
                 }
-                updateDateQuery(day, uiState.dateParams.timespan)
+                Timespan.Day -> updateDateQuery(
+                    uiState.timespanStartDate.plusDays(it.toLong()),
+                    Timespan.Day,
+                )
+                Timespan.Week -> updateDateQuery(
+                    uiState.timespanStartDate.plusWeeks(it.toLong()),
+                    Timespan.Week,
+                )
+                Timespan.Month -> updateDateQuery(
+                    uiState.timespanStartDate.plusMonths(it.toLong()),
+                    Timespan.Month,
+                )
             }
         }
     }
@@ -543,7 +523,6 @@ fun HistoryFilter(
     updateDateQuery: (day: LocalDate, timespan: Timespan) -> Unit,
     updateQuery: (Int, UsageQuery) -> Unit,
     updateQueryUID: (Int, Int) -> Unit,
-    updateListQuery: (ListParam) -> Unit,
     persistFilters: () -> Unit,
     resetFilters: () -> Unit,
     onDismiss: () -> Unit
@@ -593,39 +572,10 @@ fun HistoryFilter(
                     style = MaterialTheme.typography.headlineSmallEmphasized,
                     fontFamily = font
                 )
-
-                val dayGraphText = stringResource(R.string.day_graph)
-                val hourGraphText = stringResource(R.string.hour_graph)
-                ButtonGroup(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        4.dp,
-                        Alignment.CenterHorizontally
-                    ),
-                    expandedRatio = 0.05f,
-                    overflowIndicator = {}
-                ) {
-                    iconToggleButton(
-                        onSelect = { updateListQuery(ListParam.AppList) },
-                        text = dayGraphText,
-                        icon = { Icon(painterResource(R.drawable.query_stats), null) },
-                        selected = uiState.listParam == ListParam.AppList,
-                        weight = 1f
-                    )
-                    iconToggleButton(
-                        onSelect = { updateListQuery(ListParam.HourList) },
-                        text = hourGraphText,
-                        icon = { Icon(painterResource(R.drawable.clock_analog), null) },
-                        selected = uiState.listParam == ListParam.HourList,
-                        weight = 1f
-                    )
-                }
-                SlideAnimatedVisibility(uiState.listParam == ListParam.AppList) {
-                    TimespanSelector(
-                        selectedTimespan = uiState.dateParams.timespan,
-                        onSelectTimespan = { updateDateQuery(uiState.dateParams.day, it) },
-                    )
-                }
+                TimespanSelector(
+                    selectedTimespan = uiState.dateParams.timespan,
+                    onSelectTimespan = { updateDateQuery(uiState.dateParams.day, it) },
+                )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
             }
             Row(
@@ -993,7 +943,7 @@ private fun sampleHourUiState(): HistoryUiState {
         )
     }
     return sampleHistoryUiState().copy(
-        listParam = ListParam.HourList,
+        dateParams = DateParams(LocalDate.now(), Timespan.Hour),
         selectedHour = 22,
         hourList = hourList,
     )
@@ -1011,7 +961,6 @@ private fun HistoryPreview() {
             updateQuery = { _, _ -> },
             updateQueryUID = { _, _ -> },
             updateQueries = { _, _ -> },
-            updateListQuery = {},
             persistFilters = {},
             resetFilters = {},
             packageSettingsIntent = { null },
@@ -1031,7 +980,6 @@ private fun HistoryHourPreview() {
             updateQuery = { _, _ -> },
             updateQueryUID = { _, _ -> },
             updateQueries = { _, _ -> },
-            updateListQuery = {},
             persistFilters = {},
             resetFilters = {},
             packageSettingsIntent = { null },
@@ -1053,7 +1001,6 @@ private fun HistoryDirectionalPreview() {
             updateQuery = { _, _ -> },
             updateQueryUID = { _, _ -> },
             updateQueries = { _, _ -> },
-            updateListQuery = {},
             persistFilters = {},
             resetFilters = {},
             packageSettingsIntent = { null },

@@ -9,8 +9,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.leekleak.trafficlight.model.AppManager
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
-import com.leekleak.trafficlight.ui.history.ListParam
 import com.leekleak.core.util.valueOfOrNull
+import com.leekleak.trafficlight.ui.history.Timespan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -23,13 +23,6 @@ class HistoryPreferenceRepo (
 ) {
     private val dataStore get() = context.historyPreferences
     private val data get() = dataStore.data
-
-    val listParam: Flow<ListParam> = dataStore.data.map { prefs ->
-        prefs[LIST_PARAM]?.let { valueOfOrNull<ListParam>(it) } ?: ListParam.AppList
-    }.distinctUntilChanged()
-    suspend fun saveListParam(param: ListParam) {
-        dataStore.edit { it[LIST_PARAM] = param.name }
-    }
 
     val query1: Flow<UsageQuery> = data.map { prefs ->
         UsageQuery(
@@ -46,6 +39,10 @@ class HistoryPreferenceRepo (
         )
     }.distinctUntilChanged()
 
+    val timespan: Flow<Timespan> = data.map { prefs ->
+        prefs[TIMESPAN]?.let { valueOfOrNull<Timespan>(it) } ?: Timespan.Day
+    }.distinctUntilChanged()
+
     suspend fun saveQuery(n: Int, query: UsageQuery) {
         dataStore.edit { prefs ->
             val typeKey = if (n == 1) QUERY1_TYPE else QUERY2_TYPE
@@ -57,6 +54,10 @@ class HistoryPreferenceRepo (
         }
     }
 
+    suspend fun saveTimespan(timespan: Timespan) {
+        dataStore.edit { it[TIMESPAN] = timespan.name }
+    }
+
     private companion object {
         private val QUERY1_TYPE = stringPreferencesKey("query1_data_type")
         private val QUERY2_TYPE = stringPreferencesKey("query2_data_type")
@@ -64,6 +65,6 @@ class HistoryPreferenceRepo (
         private val QUERY2_DIRECTION = stringPreferencesKey("query2_direction")
         private val QUERY1_UID = intPreferencesKey("query1_uid")
         private val QUERY2_UID = intPreferencesKey("query2_uid")
-        private val LIST_PARAM = stringPreferencesKey("list_param")
+        private val TIMESPAN = stringPreferencesKey("timespan")
     }
 }
