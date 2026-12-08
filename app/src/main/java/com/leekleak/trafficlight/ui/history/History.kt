@@ -129,6 +129,7 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 
 val imageWidth = 32.dp
@@ -153,7 +154,7 @@ fun History(
     }
 
     val totalMaximum = remember(uiState.timespanUsage) {
-        uiState.timespanUsage.totalUsage.usage.totalUsage
+        uiState.timespanUsage.appUsages.maxOfOrNull { max(it.usage.usage1, it.usage.usage2) } ?: 0
     }
     var selectedApp by remember { mutableStateOf<AppUsage?>(null) }
     var showFilter by remember { mutableStateOf(false) }
@@ -905,18 +906,11 @@ fun AppItem(
             }
             .padding(vertical = 1.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(modifier = Modifier.padding(start = 4.dp)) {
-                icon()
-            }
-            LineGraph(
-                maximum = maximum,
-                data = Pair(graphUsage1, graphUsage2)
-            )
-        }
+        LineGraph(
+            maximum = maximum,
+            data = Pair(graphUsage1, graphUsage2),
+            icon = { Box(modifier = Modifier.padding(start = 4.dp)) { icon() } },
+        )
     }
 }
 

@@ -91,7 +91,8 @@ fun AppDetailSheet(
             val graphUsage2 = if (usageQueries.second.dataType != DataType.None) usage2 else null
             LineGraph(
                 maximum = maximum,
-                data = Pair(graphUsage1, graphUsage2)
+                data = Pair(graphUsage1, graphUsage2),
+                icon = { app.GetIcon(Modifier.size(32.dp)) },
             )
             AppDetailActions(
                 app = app,

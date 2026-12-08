@@ -1,130 +1,248 @@
 package com.leekleak.trafficlight.charts
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.historyItemFont
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formatted
-import com.leekleak.core.util.px
+import com.leekleak.trafficlight.model.AppManager.Companion.removedApp
 import kotlin.math.max
-import kotlin.math.min
+
+private val BarHeight = 36.dp
+private val BarSpacing = 8.dp
 
 @Composable
 fun LineGraph(
     maximum: Long,
     data: Pair<Long?, Long?>,
+    icon: @Composable () -> Unit,
 ) {
-    val fontSize = 20.sp
-    val textPadding = 4.dp.px
+    val data1 = data.first
+    val data2 = data.second
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.tertiary
-    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
-    val onSecondaryColor = MaterialTheme.colorScheme.onTertiary
-    val onBackgroundColor = MaterialTheme.colorScheme.onSurface
-
-    val textMeasurer = rememberTextMeasurer()
-    val font = remember { historyItemFont() }
-
-    val safeMax = max(maximum, 1).toFloat()
-
-    val text1 = data.first?.let { DataSize(it).formatted(extraPrecision = true) }
-    val text2 = data.second?.let { DataSize(it).formatted(extraPrecision = true) }
-
-    val textStyle = remember(font) {
-        TextStyle(
-            fontFamily = font,
-            fontSize = fontSize,
-        )
+    when {
+        data1 != null && data2 != null -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BarSpacing),
+            ) {
+                GraphSide(
+                    usage = data1,
+                    maximum = maximum,
+                    mirrored = true,
+                    barColor = colorScheme.primary,
+                    onBarColor = colorScheme.onPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                icon()
+                GraphSide(
+                    usage = data2,
+                    maximum = maximum,
+                    mirrored = false,
+                    barColor = colorScheme.tertiary,
+                    onBarColor = colorScheme.onTertiary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        data1 != null -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BarSpacing),
+            ) {
+                icon()
+                GraphSide(
+                    usage = data1,
+                    maximum = maximum,
+                    mirrored = false,
+                    barColor = colorScheme.primary,
+                    onBarColor = colorScheme.onPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        data2 != null -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BarSpacing),
+            ) {
+                icon()
+                GraphSide(
+                    usage = data2,
+                    maximum = maximum,
+                    mirrored = true,
+                    barColor = colorScheme.tertiary,
+                    onBarColor = colorScheme.onTertiary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        else -> Box(Modifier.fillMaxWidth().height(BarHeight))
     }
-    val textLayout1 = remember(text1, textStyle) { text1?.let { textMeasurer.measure(it, textStyle) } }
-    val textLayout2 = remember(text2, textStyle) { text2?.let { textMeasurer.measure(it, textStyle) } }
+}
 
-    Canvas(modifier = Modifier
-        .fillMaxWidth()
-        .height(36.dp)
-        .clip(MaterialTheme.shapes.extraSmall)
-    ) {
-        /**
-         * Bars
-         */
-        data.first?.let { data1 ->
-            val width1 = data1.toFloat() / safeMax * size.width
-            if (data.first != 0L) {
-                drawRect(
-                    color = primaryColor,
-                    size = Size(width1 - min(width1, 0.5.dp.toPx()), size.height)
+@Composable
+private fun GraphSide(
+    usage: Long,
+    maximum: Long,
+    mirrored: Boolean,
+    barColor: Color,
+    onBarColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val textStyle = remember { TextStyle(fontFamily = historyItemFont(), fontSize = 20.sp) }
+    val onBackgroundColor = colorScheme.onBackground
+    val text = DataSize(usage).formatted(extraPrecision = true)
+    val textLayout = remember(text, textStyle) { textMeasurer.measure(text, textStyle) }
+
+    BoxWithConstraints(modifier.height(BarHeight)) {
+        val safeMax = max(maximum, 1).toFloat()
+        val sideWidth = maxWidth
+        val barWidth = sideWidth * (usage / safeMax)
+
+        if (usage == 0L) {
+            Box(Modifier.fillMaxWidth().height(BarHeight).padding(horizontal = 6.dp)) {
+                BarText(
+                    textStyle = textStyle,
+                    color = colorScheme.onBackground.copy(alpha = 0.5f),
+                    text = text,
+                    alignEnd = mirrored,
+                )
+            }
+            return@BoxWithConstraints
+        }
+
+        Box(Modifier.fillMaxWidth().height(BarHeight)) {
+            Box(
+                Modifier
+                    .align(if (mirrored) Alignment.CenterEnd else Alignment.CenterStart)
+                    .width(barWidth)
+                    .height(BarHeight)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(barColor)
+            )
+            Canvas(Modifier.fillMaxSize()) {
+                val paddingRatio = 6.dp.toPx() / size.width
+                val boundary = if (mirrored) {
+                    (size.width - barWidth.toPx()) / size.width - paddingRatio
+                } else {
+                    barWidth.toPx() / size.width - paddingRatio
+                }
+                val brush = if (mirrored) {
+                    Brush.horizontalGradient(
+                        0f to onBackgroundColor,
+                        boundary to onBackgroundColor,
+                        boundary to onBarColor,
+                        1f to onBarColor,
+                        startX = 0f,
+                        endX = size.width,
+                    )
+                } else {
+                    Brush.horizontalGradient(
+                        0f to onBarColor,
+                        boundary to onBarColor,
+                        boundary to onBackgroundColor,
+                        1f to onBackgroundColor,
+                        startX = 0f,
+                        endX = size.width,
+                    )
+                }
+                drawText(
+                    textLayoutResult = textLayout,
+                    topLeft = Offset(
+                        if (mirrored) size.width - textLayout.size.width - 6.dp.toPx() else 6.dp.toPx(),
+                        (size.height - textLayout.size.height) / 2f,
+                    ),
+                    brush = brush,
                 )
             }
         }
-        data.second?.let { data2 ->
-            val width2 = data2.toFloat() / safeMax * size.width
-            if (data.second != 0L) {
-                drawRect(
-                    color = secondaryColor,
-                    topLeft = Offset(size.width - width2 + 0.5.dp.toPx(), 0f),
-                    size = Size(width2 - 0.5.dp.toPx() , size.height)
-                )
-            }
-        }
+    }
+}
 
-        val paddingRatio = textPadding / size.width
-        val point1 = (data.first?.toFloat() ?: 0f) / safeMax - 0.5.dp.toPx() / size.width
-        val point2 = (safeMax - (data.second?.toFloat() ?: 0f)) / safeMax - 0.5.dp.toPx() / size.width
-        /**
-         * Wifi text
-         */
-        textLayout1?.let { textMeasure1 ->
-            val brush1 = Brush.horizontalGradient(
-                0f to onPrimaryColor,
-                point1 - paddingRatio to onPrimaryColor,
-                point1 - paddingRatio to onBackgroundColor,
-                point2 - paddingRatio to onBackgroundColor,
-                point2 - paddingRatio to onSecondaryColor,
-                startX = 0f,
-                endX = size.width
+@Composable
+private fun BoxScope.BarText(
+    textStyle: TextStyle,
+    color: Color,
+    text: String,
+    alignEnd: Boolean,
+) {
+    Text(
+        modifier = Modifier
+            .padding(
+                start = if (alignEnd) 0.dp else 6.dp,
             )
-            drawText(
-                topLeft = Offset(textPadding, (size.height - textMeasure1.size.height) / 2),
-                textLayoutResult = textMeasure1,
-                brush = brush1,
-            )
-        }
+            .align(if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart),
+        style = textStyle,
+        color = color,
+        text = text,
+        softWrap = false
+    )
+}
 
-        /**
-         * Mobile text
-         */
-        textLayout2?.let { textMeasure2 ->
-            val brush2 = Brush.horizontalGradient(
-                0f to onPrimaryColor,
-                point1 + paddingRatio to onPrimaryColor,
-                point1 + paddingRatio to onBackgroundColor,
-                point2 + paddingRatio to onBackgroundColor,
-                point2 + paddingRatio to onSecondaryColor,
-                startX = textMeasure2.size.width - size.width,
-                endX = textMeasure2.size.width.toFloat()
+@PreviewLightDark
+@Composable
+private fun LineGraphPreview() {
+    AppTheme {
+        Column(Modifier.background(colorScheme.background)) {
+            LineGraph(
+                maximum = 1_800_000_000L,
+                data = Pair(1_800_000_000L, 320_000_000L),
+                icon = { removedApp.GetIcon(Modifier.size(32.dp)) },
             )
-            drawText(
-                topLeft = Offset(
-                    size.width - textMeasure2.size.width - textPadding,
-                    (size.height - textMeasure2.size.height) / 2
-                ),
-                textLayoutResult = textMeasure2,
-                brush = brush2,
+            LineGraph(
+                maximum = 1_800_000_000L,
+                data = Pair(240_000_000L, 90_000_000L),
+                icon = { removedApp.GetIcon(Modifier.size(32.dp)) },
+            )
+            LineGraph(
+                maximum = 1_800_000_000L,
+                data = Pair(96_000_000L, null),
+                icon = { removedApp.GetIcon(Modifier.size(32.dp)) },
+            )
+            LineGraph(
+                maximum = 1_800_000_000L,
+                data = Pair(null, 800_000_000L),
+                icon = { removedApp.GetIcon(Modifier.size(32.dp)) },
+            )
+            LineGraph(
+                maximum = 1_800_000_000L,
+                data = Pair(0L, 40_000_000L),
+                icon = { removedApp.GetIcon(Modifier.size(32.dp)) },
             )
         }
     }
