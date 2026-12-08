@@ -14,10 +14,10 @@ import androidx.lifecycle.viewModelScope
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.BuildConfig
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
-import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.HistoryPreferenceRepo
 import com.leekleak.trafficlight.database.HourUsage
+import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
@@ -58,7 +58,7 @@ data class HistoryUiState(
     val dateParams: DateParams = DateParams(LocalDate.now(), Timespan.Day),
     val selectedHour: Int = 22,
     val filtersChanged: Boolean = false,
-    val appList: List<AppUsage> = emptyList(),
+    val timespanUsage: TimespanUsage = TimespanUsage(),
     val appDirectory: List<DataUID> = emptyList(),
     val hourList: List<HourUsage> = emptyList(),
     val shizukuPermissionGranted: Boolean = false,
@@ -118,11 +118,11 @@ class HistoryVM(
             ).first()
         }
 
-        val appList: List<AppUsage> = if (appFiltered) {
-            emptyList()
+        val timespanUsage: TimespanUsage = if (appFiltered) {
+            TimespanUsage()
         } else {
             val list by produceState(
-                initialValue = emptyList(),
+                initialValue = TimespanUsage(),
                 refresh, dateParams, query1, query2, listParam, selectedHour
             ) {
                 value = if (listParam == ListParam.HourList) {
@@ -169,7 +169,7 @@ class HistoryVM(
             filtersChanged = (query1 != savedQuery1) ||
                 (query2 != savedQuery2) ||
                 (listParam != savedListParam),
-            appList = appList,
+            timespanUsage = timespanUsage,
             appDirectory = appDirectory,
             hourList = hourList,
             shizukuPermissionGranted = shizukuPermissionGranted,

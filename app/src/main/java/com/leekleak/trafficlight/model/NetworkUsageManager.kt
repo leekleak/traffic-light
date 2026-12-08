@@ -2,10 +2,10 @@ package com.leekleak.trafficlight.model
 
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
-import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.core.util.fromTimestamp
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.toTimestamp
+import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataDirection.Bidirectional
@@ -14,6 +14,7 @@ import com.leekleak.trafficlight.database.DataDirection.Upload
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.HourUsage
+import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
 import com.leekleak.trafficlight.model.AppManager.Companion.otherUsersApp
@@ -185,7 +186,7 @@ class NetworkUsageManager(
         query1: UsageQuery,
         query2: UsageQuery,
         subscriberId: String? = null
-    ): List<AppUsage> {
+    ): TimespanUsage {
         val usage1 = getNetworkDataForType(startStamp, endStamp, subscriberId, query1.dataType)
         val usage2 = getNetworkDataForType(startStamp, endStamp, subscriberId, query2.dataType)
 
@@ -215,11 +216,10 @@ class NetworkUsageManager(
                     .thenByDescending { it.usage.totalUsage }
             )
 
-        return if (totalUsage.totalUsage > 0L) {
-            listOf(AppUsage(allApp, totalUsage)).plus(apps)
-        } else {
-            apps
-        }
+        return TimespanUsage(
+            totalUsage = AppUsage(allApp, totalUsage),
+            appUsages = apps
+        )
     }
 
     suspend fun getAllHourUsage(

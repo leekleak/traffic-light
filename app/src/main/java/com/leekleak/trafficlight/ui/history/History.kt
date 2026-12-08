@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
@@ -53,10 +55,12 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -70,15 +74,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.leekleak.core.R
 import com.leekleak.core.ui.components.BackAction
@@ -86,10 +94,12 @@ import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.SearchField
 import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.components.SlideAnimatedVisibility
+import com.leekleak.core.ui.components.WeightedSlideAnimatedVisibility
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
+import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.rememberIs24HourFormat
 import com.leekleak.core.util.toLocaleHourOnlyString
@@ -102,6 +112,7 @@ import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.DropdownItem
 import com.leekleak.trafficlight.database.HourUsage
+import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
 import com.leekleak.trafficlight.model.AppManager.Companion.otherUsersApp
@@ -142,8 +153,8 @@ fun History(
         onPauseOrDispose {}
     }
 
-    val totalMaximum = remember(uiState.appList) {
-        uiState.appList.maxOfOrNull { it.usage.totalUsage } ?: 0
+    val totalMaximum = remember(uiState.timespanUsage) {
+        uiState.timespanUsage.totalUsage.usage.totalUsage
     }
     var selectedApp by remember { mutableStateOf<AppUsage?>(null) }
     var showFilter by remember { mutableStateOf(false) }
@@ -223,7 +234,7 @@ fun History(
                         updateDateQuery = updateDateQuery,
                         updateHourQuery = updateHourQuery,
                     )
-                    HistoryLegend(uiState)
+                    HistoryOverviewCard(uiState)
                 }
                 Box(
                     modifier = Modifier
@@ -263,7 +274,7 @@ fun History(
                             updateDateQuery = updateDateQuery,
                             updateHourQuery = updateHourQuery,
                         )
-                        HistoryLegend(uiState)
+                        HistoryOverviewCard(uiState)
                     }
                 }
                 if (uiState.appFilterActive) {
@@ -341,25 +352,83 @@ private fun HistoryGraphAndFilters(
 }
 
 @Composable
-private fun HistoryLegend(uiState: HistoryUiState) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = imageWidth + 16.dp, end = 8.dp, bottom = 6.dp, top = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+private fun RowScope.UsageOverviewCard(
+    visible: Boolean,
+    usage: Long,
+    background: Color = colorScheme.surfaceContainer,
+    header: @Composable (Color) -> Unit,
+) {
+    val tint = contentColorFor(background)
+    val usageString by remember(usage) {
+        derivedStateOf { DataSize(usage).toString() }
+    }
+
+    WeightedSlideAnimatedVisibility(
+        modifier = Modifier.fillMaxSize(),
+        visible = visible,
+        horizontal = true
     ) {
-        LegendIcons(uiState.queries.first)
-        LegendIcons(uiState.queries.second)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(background, MaterialTheme.shapes.small)
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            header(tint)
+            OverviewText(usageString, tint)
+        }
     }
 }
 
+@Composable
+private fun OverviewText(text: String, tint: Color) {
+    Text(
+        text = text,
+        maxLines = 2,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        overflow = TextOverflow.Ellipsis,
+        color = tint
+    )
+}
+
+@Composable
+private fun HistoryOverviewCard(
+    uiState: HistoryUiState,
+) {
+    Row(
+        modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth().height(IntrinsicSize.Max).clip(MaterialTheme.shapes.large),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        UsageOverviewCard(
+            visible = uiState.query1.dataType != DataType.None,
+            usage = uiState.timespanUsage.totalUsage.usage.usage1,
+            background = colorScheme.primaryContainer
+        ) { LegendIcons(uiState.query1, it) }
+        UsageOverviewCard(
+            visible = uiState.query1.dataType != DataType.None || uiState.query2.dataType != DataType.None,
+            usage = uiState.timespanUsage.totalUsage.usage.totalUsage,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.apps),
+                contentDescription = stringResource(R.string.all_apps),
+            )
+        }
+        UsageOverviewCard(
+            visible = uiState.query2.dataType != DataType.None,
+            usage = uiState.timespanUsage.totalUsage.usage.usage2,
+            background = colorScheme.tertiaryContainer
+        ) { LegendIcons(uiState.query2, it) }
+    }
+}
 private fun LazyListScope.historyAppItems(
     uiState: HistoryUiState,
     onSelectApp: (AppUsage) -> Unit,
     totalMaximum: Long,
 ) {
-    items(uiState.appList, key = { it.app.uid }, contentType = { "app" }) { item ->
+    items(uiState.timespanUsage.appUsages, key = { it.app.uid }, contentType = { "app" }) { item ->
         Box(Modifier.animateItem()) {
             AppItem(
                 usageQueries = uiState.queries,
@@ -406,6 +475,7 @@ private fun LazyItemScope.AppListPlaceholder() {
 @Composable
 private fun LegendIcons(
     usageQuery: UsageQuery,
+    tint: Color,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -413,12 +483,14 @@ private fun LegendIcons(
         Icon(
             painter = painterResource(usageQuery.dataType.iconRes),
             contentDescription = stringResource(usageQuery.dataType.nameRes),
+            tint = tint
         )
 
         AnimatedVisibility(usageQuery.dataDirection != DataDirection.Bidirectional) {
             Icon(
                 painter = painterResource(usageQuery.dataDirection.iconRes),
                 contentDescription = stringResource(usageQuery.dataDirection.nameRes),
+                tint = tint
             )
         }
         AnimatedVisibility(usageQuery.dataUID != allApp) {
@@ -862,11 +934,13 @@ private fun sampleHistoryUiState(): HistoryUiState {
     }
     return HistoryUiState(
         usage = usage,
-        appList = listOf(
-            AppUsage(allApp, DayUsage(usage1 = 6_400_000_000L, usage2 = 4_200_000_000L)),
-            AppUsage(tetheringApp, DayUsage(usage1 = 1_800_000_000L, usage2 = 320_000_000L)),
-            AppUsage(removedApp, DayUsage(usage1 = 240_000_000L, usage2 = 90_000_000L)),
-            AppUsage(otherUsersApp, DayUsage(usage1 = 96_000_000L, usage2 = 12_000_000L)),
+        timespanUsage = TimespanUsage(
+            totalUsage = AppUsage(allApp, DayUsage(usage1 = 6_400_000_000L, usage2 = 4_200_000_000L)),
+            appUsages = listOf(
+                AppUsage(tetheringApp, DayUsage(usage1 = 1_800_000_000L, usage2 = 320_000_000L)),
+                AppUsage(removedApp, DayUsage(usage1 = 240_000_000L, usage2 = 90_000_000L)),
+                AppUsage(otherUsersApp, DayUsage(usage1 = 96_000_000L, usage2 = 12_000_000L)),
+            )
         ),
     )
 }

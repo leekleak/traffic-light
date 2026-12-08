@@ -1,5 +1,6 @@
 package com.leekleak.trafficlight.database
 
+import com.leekleak.trafficlight.model.AppManager.Companion.allApp
 import com.leekleak.trafficlight.model.DataUID
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -16,6 +17,11 @@ data class DayUsage(
 data class AppUsage(
     val app: DataUID,
     val usage: DayUsage,
+)
+
+data class TimespanUsage(
+    val totalUsage: AppUsage = AppUsage(allApp, DayUsage()),
+    val appUsages: List<AppUsage> = emptyList()
 )
 
 data class HourUsage(
