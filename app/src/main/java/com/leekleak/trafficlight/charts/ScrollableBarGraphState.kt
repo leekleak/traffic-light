@@ -36,7 +36,7 @@ internal class ScrollableBarGraphState(
     val heights: List<Animatable<Float, *>>,
     val stretch: List<Animatable<Float, *>>,
 ) {
-    val minOffset: Float get() = canvasWidth - (barWidth * barCount)
+    val minOffset: Float get() = (canvasWidth - (barWidth * barCount)).coerceAtMost(0f)
     val selectorGoal = (canvasWidth / 2) - ((canvasWidth / 2) % barWidth)
     val offset = Animatable(minOffset)
     var selectorOffset by mutableFloatStateOf(0f)

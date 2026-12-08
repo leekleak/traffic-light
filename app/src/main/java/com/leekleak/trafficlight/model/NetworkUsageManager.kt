@@ -33,6 +33,7 @@ import timber.log.Timber
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 
@@ -282,31 +283,103 @@ class NetworkUsageManager(
         usageQuery1: UsageQuery?,
         usageQuery2: UsageQuery? = null
     ): Flow<List<ScrollableBarData>> = flow {
-        val data: MutableList<ScrollableBarData> = mutableListOf()
         val range = startDate.toEpochDay() until endDate.toEpochDay()
         val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
-
-        for (i in range) {
-            val now = LocalDate.ofEpochDay(i)
-            data.add(
-                ScrollableBarData(
-                    label = now.dayOfMonth.toString(),
-                    highlight = now.dayOfWeek == firstDayOfWeek,
-                    monthLabel = if (now.dayOfMonth == 1 || i == range.first) {
-                        now.month.getName(TextStyle.FULL_STANDALONE)
-                    } else {
-                        null
-                    },
-                )
-            )
+        val days = range.map { epochDay ->
+            val day = LocalDate.ofEpochDay(epochDay)
+            day to day.plusDays(1)
         }
+
+        val data = days.mapIndexed { i, day ->
+            val dayStart = day.first
+            ScrollableBarData(
+                label = dayStart.dayOfMonth.toString(),
+                highlight = dayStart.dayOfWeek == firstDayOfWeek,
+                monthLabel = if (dayStart.dayOfMonth == 1 || i == 0) {
+                    dayStart.month.getName(TextStyle.FULL_STANDALONE)
+                } else {
+                    null
+                },
+            )
+        }.toMutableList()
+
+        fillPeriodUsage(data, days, usageQuery1, usageQuery2)
+        emit(data.toList())
+    }
+
+    fun weeksUsage(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        usageQuery1: UsageQuery?,
+        usageQuery2: UsageQuery? = null
+    ): Flow<List<ScrollableBarData>> = flow {
+        val weekFields = WeekFields.of(Locale.getDefault())
+        val firstDayOfWeek = weekFields.firstDayOfWeek
+        val weeks = mutableListOf<Pair<LocalDate, LocalDate>>()
+        var start = startDate.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
+        while (start < endDate) {
+            weeks.add(start to start.plusDays(7))
+            start = start.plusWeeks(1)
+        }
+
+        val data = weeks.mapIndexed { i, week ->
+            val weekStart = week.first
+            ScrollableBarData(
+                label = weekStart[weekFields.weekOfWeekBasedYear()].toString(),
+                monthLabel = if (i == 0 || weekStart.month != weeks[i - 1].first.month) {
+                    weekStart.month.getName(TextStyle.FULL_STANDALONE)
+                } else {
+                    null
+                },
+            )
+        }.toMutableList()
+
+        fillPeriodUsage(data, weeks, usageQuery1, usageQuery2)
+        emit(data.toList())
+    }
+
+    fun monthsUsage(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        usageQuery1: UsageQuery?,
+        usageQuery2: UsageQuery? = null
+    ): Flow<List<ScrollableBarData>> = flow {
+        val months = mutableListOf<Pair<LocalDate, LocalDate>>()
+        var start = startDate.withDayOfMonth(1)
+        while (start < endDate) {
+            months.add(start to start.plusMonths(1))
+            start = start.plusMonths(1)
+        }
+
+        val data = months.mapIndexed { i, month ->
+            val monthStart = month.first
+            ScrollableBarData(
+                label = monthStart.month.getName(TextStyle.FULL_STANDALONE),
+                monthLabel = if (i == 0 || monthStart.year != months[i - 1].first.year) {
+                    monthStart.year.toString()
+                } else {
+                    null
+                },
+            )
+        }.toMutableList()
+
+        fillPeriodUsage(data, months, usageQuery1, usageQuery2)
+        emit(data.toList())
+    }
+
+    private suspend fun fillPeriodUsage(
+        data: MutableList<ScrollableBarData>,
+        periods: List<Pair<LocalDate, LocalDate>>,
+        usageQuery1: UsageQuery?,
+        usageQuery2: UsageQuery?,
+    ) {
         coroutineScope {
             data.indices.map { i ->
                 async(Dispatchers.IO) {
-                    val now = LocalDate.ofEpochDay(i + startDate.toEpochDay())
+                    val [start, end] = periods[i]
                     val usages = listOf(
-                        async { usageQuery1?.let { totalDayUsage(it, now) } },
-                        async { usageQuery2?.let { totalDayUsage(it, now) } }
+                        async { usageQuery1?.let { totalDayUsage(it, start, endDate = end) } },
+                        async { usageQuery2?.let { totalDayUsage(it, start, endDate = end) } }
                     ).awaitAll()
                     data[i] = data[i].copy(
                         y1 = usages[0] ?: 0L,
@@ -315,7 +388,6 @@ class NetworkUsageManager(
                 }
             }.awaitAll()
         }
-        emit(data.toList())
     }
 
     suspend fun queryDetails(queryIndex: Int, subscriberId: String?, startStamp: Long, endStamp: Long): NetworkStats = withContext(Dispatchers.IO) {

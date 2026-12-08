@@ -13,12 +13,14 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.util.Locale
 import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
@@ -149,6 +151,80 @@ class NetworkUsageManagerTest {
             assertEquals(1000L, updated[0].y1)
             
             awaitComplete()
+        }
+    }
+
+    @Test
+    fun `weeksUsage flow emits one bar per aligned week`() = runTest {
+        val defaultLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            val startDate = LocalDate.of(2023, 10, 2)
+            val endDate = LocalDate.of(2023, 10, 23)
+            val query1 = UsageQuery(DataType.Mobile)
+
+            // Each period queries in parallel, so every call needs its own one-bucket summary
+            every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
+                val summary = mockk<NetworkStats>(relaxed = true)
+                var consumed = false
+                every { summary.hasNextBucket() } answers { !consumed }
+                every { summary.getNextBucket(any()) } answers {
+                    setBucketFields(it.invocation.args[0] as NetworkStats.Bucket, uid = 1001, txBytes = 500L, rxBytes = 500L)
+                    consumed = true
+                    true
+                }
+                summary
+            }
+
+            networkUsageManager.weeksUsage(startDate, endDate, query1).test {
+                val updated = awaitItem()
+                assertEquals(4, updated.size)
+                assertEquals("40", updated[0].label)
+                assertEquals("October", updated[0].monthLabel)
+                assertNull(updated[1].monthLabel)
+                assertEquals(1000L, updated[0].y1)
+                assertEquals(1000L, updated[3].y1)
+
+                awaitComplete()
+            }
+        } finally {
+            Locale.setDefault(defaultLocale)
+        }
+    }
+
+    @Test
+    fun `monthsUsage flow emits one bar per month`() = runTest {
+        val defaultLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            val startDate = LocalDate.of(2023, 9, 15)
+            val endDate = LocalDate.of(2023, 12, 1)
+            val query1 = UsageQuery(DataType.Mobile)
+
+            every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
+                val summary = mockk<NetworkStats>(relaxed = true)
+                var consumed = false
+                every { summary.hasNextBucket() } answers { !consumed }
+                every { summary.getNextBucket(any()) } answers {
+                    setBucketFields(it.invocation.args[0] as NetworkStats.Bucket, uid = 1001, txBytes = 500L, rxBytes = 500L)
+                    consumed = true
+                    true
+                }
+                summary
+            }
+
+            networkUsageManager.monthsUsage(startDate, endDate, query1).test {
+                val updated = awaitItem()
+                assertEquals(3, updated.size)
+                assertEquals("September", updated[0].label)
+                assertEquals("2023", updated[0].monthLabel)
+                assertNull(updated[1].monthLabel)
+                assertEquals(1000L, updated[1].y1)
+
+                awaitComplete()
+            }
+        } finally {
+            Locale.setDefault(defaultLocale)
         }
     }
 

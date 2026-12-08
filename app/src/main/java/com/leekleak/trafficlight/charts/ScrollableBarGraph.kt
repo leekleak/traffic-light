@@ -41,7 +41,6 @@ import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.px
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
-import com.leekleak.trafficlight.ui.history.Timespan
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -53,13 +52,13 @@ private val MinBarWidth = 32.dp
 @Composable
 fun ScrollableBarGraph(
     data: List<ScrollableBarData>,
-    selectionMode: Timespan = Timespan.Day,
+    minBarWidth: Dp = MinBarWidth,
     onSelect: (i: Int) -> Unit,
 ) {
     BoxWithConstraints {
         ScrollableBarGraphContent(
             data = data,
-            selectionMode = selectionMode,
+            minBarWidth = minBarWidth,
             onSelect = onSelect,
             availableWidth = maxWidth,
         )
@@ -70,7 +69,7 @@ fun ScrollableBarGraph(
 @Composable
 private fun ScrollableBarGraphContent(
     data: List<ScrollableBarData>,
-    selectionMode: Timespan,
+    minBarWidth: Dp,
     onSelect: (i: Int) -> Unit,
     availableWidth: Dp,
 ) {
@@ -84,11 +83,16 @@ private fun ScrollableBarGraphContent(
     val canvasWidth = remember(availableWidth, density) {
         with(density) { (availableWidth - (CanvasHorizontalPadding * 2)).toPx() }
     }
-    val minBarWidthPx = MinBarWidth.px
-    val barWidth = remember(canvasWidth, minBarWidthPx) {
+    val minBarWidthPx = minBarWidth.px
+    val barWidth = remember(canvasWidth, minBarWidthPx, data.size) {
         var barCount = (canvasWidth / minBarWidthPx).roundToInt().coerceAtLeast(1)
         barCount += if ((barCount % 2) == 0) 1 else 0
-        canvasWidth / barCount
+
+        // Crashes if user tries to scroll when bars don't fill the screen,
+        // but that seems like a very annoying and niche (prob only tablets) issue to model
+        // extra behavior for, so better to just stretch the bars.
+        val fitBarCount = minOf(barCount, data.size.coerceAtLeast(1))
+        canvasWidth / fitBarCount
     }
     val cullingError = ScrollableBarCullingError.px
 
@@ -112,7 +116,7 @@ private fun ScrollableBarGraphContent(
             selectorPath = selectorPath,
         )
     }
-    val model = remember(data, selectionMode, style) {
+    val model = remember(data, style) {
         ScrollableBarGraphRenderModel(
             data = data,
             ratios = FloatArray(data.size) { i ->
@@ -122,20 +126,8 @@ private fun ScrollableBarGraphContent(
             months = data.mapIndexedNotNull { i, bar ->
                 bar.monthLabel?.let { MonthLabel(name = it, startIndex = i) }
             },
-            weekStarts = if (selectionMode == Timespan.Week) {
-                IntArray(data.size).also { starts ->
-                    var start = 0
-                    for (i in starts.indices) {
-                        if (i > 0 && data[i].highlight) start = i
-                        starts[i] = start
-                    }
-                }
-            } else {
-                IntArray(0)
-            },
             style = style,
             labels = labels,
-            selectionMode = selectionMode,
         )
     }
 

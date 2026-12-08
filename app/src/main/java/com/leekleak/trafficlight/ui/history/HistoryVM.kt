@@ -41,6 +41,8 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 const val MAX_DAYS = 90
+const val MAX_WEEKS = 16
+const val MAX_MONTHS = 4
 
 private data class HistoryInputs(
     val query1: UsageQuery = UsageQuery(DataType.Mobile),
@@ -106,16 +108,36 @@ class HistoryVM(
         val shizukuRunning by permissionManager.shizukuRunning.collectAsState()
 
         val usage by produceState(
-            initialValue = List(MAX_DAYS) { ScrollableBarData() },
-            refresh, query1, query2,
+            initialValue = List(
+                when (dateParams.timespan) {
+                    Timespan.Day -> MAX_DAYS
+                    Timespan.Week -> MAX_WEEKS
+                    Timespan.Month -> MAX_MONTHS
+                }
+            ) { ScrollableBarData() },
+            refresh, query1, query2, dateParams.timespan,
         ) {
-            val [startDate, endDate] = getDatesForTimespan()
-            value = networkUsageManager.daysUsage(
-                startDate = startDate,
-                endDate = endDate,
-                usageQuery1 = query1,
-                usageQuery2 = query2,
-            ).first()
+            val [startDate, endDate] = getDatesForTimespan(dateParams.timespan)
+            value = when (dateParams.timespan) {
+                Timespan.Day -> networkUsageManager.daysUsage(
+                    startDate = startDate,
+                    endDate = endDate,
+                    usageQuery1 = query1,
+                    usageQuery2 = query2,
+                )
+                Timespan.Week -> networkUsageManager.weeksUsage(
+                    startDate = startDate,
+                    endDate = endDate,
+                    usageQuery1 = query1,
+                    usageQuery2 = query2,
+                )
+                Timespan.Month -> networkUsageManager.monthsUsage(
+                    startDate = startDate,
+                    endDate = endDate,
+                    usageQuery1 = query1,
+                    usageQuery2 = query2,
+                )
+            }.first()
         }
 
         val timespanUsage: TimespanUsage = if (appFiltered) {
@@ -174,7 +196,7 @@ class HistoryVM(
             hourList = hourList,
             shizukuPermissionGranted = shizukuPermissionGranted,
             shizukuRunning = shizukuRunning,
-            timespanStartDate = getDatesForTimespan().first,
+            timespanStartDate = getDatesForTimespan(dateParams.timespan).first,
         )
     }
 
@@ -211,10 +233,17 @@ class HistoryVM(
         }
     }
 
-    fun getDatesForTimespan(): Pair<LocalDate, LocalDate> {
+    fun getDatesForTimespan(timespan: Timespan = Timespan.Day): Pair<LocalDate, LocalDate> {
         val now = LocalDate.now().plusDays(1)
-        val base = now.minusDays(MAX_DAYS.toLong())
-        return base to now
+        return when (timespan) {
+            Timespan.Day -> now.minusDays(MAX_DAYS.toLong()) to now
+            Timespan.Week -> {
+                val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+                now.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
+                    .minusWeeks((MAX_WEEKS - 1).toLong()) to now
+            }
+            Timespan.Month -> now.withDayOfMonth(1).minusMonths((MAX_MONTHS - 1).toLong()) to now
+        }
     }
 
     fun updateQuery(@IntRange(1, 2) n: Int, newQuery: UsageQuery) {

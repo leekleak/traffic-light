@@ -336,16 +336,23 @@ private fun HistoryGraphAndFilters(
             }
         }
         ScrollableBarGraph(
-            if (showHourGraph) hourGraphData else uiState.usage,
-            selectionMode = uiState.dateParams.timespan,
+            data = if (showHourGraph) hourGraphData else uiState.usage,
+            minBarWidth = when (uiState.dateParams.timespan) {
+                Timespan.Month -> 104.dp
+                Timespan.Week -> 56.dp
+                else -> 32.dp
+            },
         ) {
             if (showHourGraph) {
                 uiState.hourList.getOrNull(it)?.let { hour -> updateHourQuery(hour.start.hour) }
             } else {
-                updateDateQuery(
-                    uiState.timespanStartDate.plusDays(it.toLong()),
-                    uiState.dateParams.timespan
-                )
+                val index = it.toLong()
+                val day = when (uiState.dateParams.timespan) {
+                    Timespan.Day -> uiState.timespanStartDate.plusDays(index)
+                    Timespan.Week -> uiState.timespanStartDate.plusWeeks(index)
+                    Timespan.Month -> uiState.timespanStartDate.plusMonths(index)
+                }
+                updateDateQuery(day, uiState.dateParams.timespan)
             }
         }
     }

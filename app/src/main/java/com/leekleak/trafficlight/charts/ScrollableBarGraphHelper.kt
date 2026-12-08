@@ -23,7 +23,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
-import com.leekleak.trafficlight.ui.history.Timespan
 import kotlin.math.max
 
 internal val ScrollableBarCullingError = 64.dp
@@ -46,10 +45,8 @@ internal class ScrollableBarGraphRenderModel(
     val data: List<ScrollableBarData>,
     val ratios: FloatArray,
     val months: List<MonthLabel>,
-    val weekStarts: IntArray,
     val style: ScrollableBarGraphStyle,
     val labels: ScrollableBarLabelCache,
-    val selectionMode: Timespan,
 )
 
 internal class ScrollableBarLabelCache(private val textMeasurer: TextMeasurer) {
@@ -177,14 +174,6 @@ internal fun DrawScope.drawScrollableBarGraph(
         val pillSize = Size(barWidth, HighlightPillHeight.toPx())
         val pillCorner = CornerRadius(HighlightPillCornerRadius.toPx())
 
-        val weekUnderlineRange = if (model.selectionMode != Timespan.Week || data.isEmpty()) {
-            null
-        } else {
-            val selected = selectedIndex.coerceIn(0, data.lastIndex)
-            val start = model.weekStarts[selected]
-            start..minOf(start + 6, data.lastIndex)
-        }
-
         for (i in data.indices) {
             val x1 = (barWidth * i) + xOffset
             val x2 = x1 + barWidth
@@ -199,12 +188,7 @@ internal fun DrawScope.drawScrollableBarGraph(
                     cornerRadius = pillCorner,
                 )
             }
-            val underlined = when (model.selectionMode) {
-                Timespan.Day -> i == selectedIndex
-                Timespan.Week -> weekUnderlineRange != null && i in weekUnderlineRange
-                Timespan.Month -> false
-            }
-            val result = if (underlined) labels.underlined(label) else labels.plain(label)
+            val result = if (i == selectedIndex) labels.underlined(label) else labels.plain(label)
             drawText(
                 textLayoutResult = result,
                 color = if (data[i].highlight) style.backgroundColor else style.gridColor,
@@ -226,10 +210,7 @@ internal fun DrawScope.drawScrollableBarGraph(
         var lastOffset = Float.MAX_VALUE
         for (i in months.indices.reversed()) {
             val (name, startIndex) = months[i]
-            val monthEndIndex = if (i == months.lastIndex) data.size else months[i + 1].startIndex
-            val underlined = model.selectionMode == Timespan.Month &&
-                selectedIndex in startIndex until monthEndIndex
-            val result = if (underlined) labels.underlined(name) else labels.plain(name)
+            val result = labels.plain(name)
             val yOffset = (-result.size.height).toFloat() / 2f - monthLabelDrop
 
             val monthX = (barWidth * startIndex) + xOffset
