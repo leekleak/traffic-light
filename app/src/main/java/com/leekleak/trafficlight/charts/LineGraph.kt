@@ -110,7 +110,7 @@ fun LineGraph(
                 )
             }
         }
-        else -> Box(Modifier.fillMaxWidth().height(BarHeight))
+        else -> {}
     }
 }
 

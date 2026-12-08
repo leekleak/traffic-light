@@ -461,16 +461,14 @@ private fun LazyListScope.historyAppItems(
     totalMaximum: Long,
 ) {
     items(uiState.timespanUsage.appUsages, key = { it.app.uid }, contentType = { "app" }) { item ->
-        Box(Modifier.animateItem()) {
-            AppItem(
-                usageQueries = uiState.queries,
-                usage1 = item.usage.usage1,
-                usage2 = item.usage.usage2,
-                maximum = totalMaximum,
-                onClick = { onSelectApp(item) }
-            ) {
-                item.app.GetIcon(Modifier.size(imageWidth))
-            }
+        AppItem(
+            usageQueries = uiState.queries,
+            usage1 = item.usage.usage1,
+            usage2 = item.usage.usage2,
+            maximum = totalMaximum,
+            onClick = { onSelectApp(item) }
+        ) {
+            item.app.GetIcon(Modifier.size(imageWidth))
         }
     }
 }
