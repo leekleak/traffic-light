@@ -16,7 +16,6 @@
     <string name="screen_off_update_description">Ermöglicht die Nachverfolgung der Nutzung auf dem AOD, wirkt sich jedoch auf den Akku aus.</string>
     <string name="wi_fi">WLAN: %1$s</string>
     <string name="mobile">Mobilfunk: %1$s</string>
-    <string name="about">Über</string>
     <string name="speed_in_bits">Geschwindigkeit in Bits anzeigen</string>
     <string name="force_fallback">Erzwungene Rückfallgeschwindigkeit verfolgen</string>
     <string name="force_fallback_description">Hilfreich bei Verwendung eines fehlerhaften ROMs oder Ethernet</string>
@@ -34,7 +33,6 @@
     <string name="unknown">Unbekannt</string>
     <string name="appearance">Aussehen</string>
     <string name="behavior">Verhalten</string>
-    <string name="shizuku_not_running">Shizuku läuft nicht</string>
     <string name="sim_card">SIM-Karte</string>
     <string name="data_plans">Datenpläne</string>
     <string name="configure_plan">Plan konfigurieren</string>
@@ -78,8 +76,6 @@
     <string name="upload">Upload</string>
     <string name="download">Download</string>
     <string name="bidirectional">Bidirektional</string>
-    <string name="app_list">App-Liste</string>
-    <string name="hour_list">Stundenliste</string>
     <string name="quick_filter">Schnellfilter</string>
     <string name="open_app">App öffnen</string>
     <string name="list">Liste</string>
@@ -108,8 +104,6 @@
     <string name="no_browser_found">Kein Browser gefunden</string>
     <string name="donate">Spenden</string>
     <string name="delete">Löschen</string>
-    <string name="delete_plan">Plan löschen</string>
-    <string name="delete_plan_confirmation">Bist du sicher, dass du diesen Plan löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="cancel">Abbrechen</string>
     <string name="other_users">Andere Benutzer</string>
     <string name="disconnected">Verbindung getrennt</string>
