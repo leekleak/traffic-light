@@ -16,7 +16,6 @@
     <string name="screen_off_update_description">Leidžia sekti duomenų naudojimą \"AOD\" režime.</string>
     <string name="wi_fi">Wi-Fi: %1$s</string>
     <string name="mobile">Mobilieji: %1$s</string>
-    <string name="about">Apie</string>
     <string name="speed_in_bits">Greitį matuoti bitais</string>
     <string name="force_fallback">Priverstinai naudoti atsarginį skaičiavimo metodą</string>
     <string name="force_fallback_description">Naudinga jei jūsų sitema turi klaidų arba esate prisijungę prie laidinio interneto</string>
@@ -34,7 +33,6 @@
     <string name="unknown">Nežinoma</string>
     <string name="appearance">Išvaizda</string>
     <string name="behavior">Elgsena</string>
-    <string name="shizuku_not_running">Shizuku nepaleistas</string>
     <string name="sim_card">SIM kortelė</string>
     <string name="data_plans">Duomenų Planai</string>
     <string name="configure_plan">Konfigūruoti planą</string>
@@ -80,8 +78,6 @@
     <string name="upload">Įkelti</string>
     <string name="download">Atsisiųsti</string>
     <string name="bidirectional">Abipusis</string>
-    <string name="app_list">Programėlių sąrašas</string>
-    <string name="hour_list">Valandų sąrašas</string>
     <string name="quick_filter">Greitas filtras</string>
     <string name="persist">Išsaugoti</string>
     <string name="open_app">Atidaryti programėlę</string>
@@ -116,8 +112,6 @@
     <string name="base_1000">Pagrindas 1000</string>
     <string name="donate">Paremti</string>
     <string name="delete">Panaikinti</string>
-    <string name="delete_plan">Panaikinti planą</string>
-    <string name="delete_plan_confirmation">Ar jūs tikrai norite panaikinti šį planą? Šios operacijos grąžinti neįmanoma.</string>
     <string name="cancel">Atšaukti</string>
     <string name="no_usage_detected">Vartojimo duomenų nerasta</string>
     <string name="other_users">Kiti naudotojai</string>
