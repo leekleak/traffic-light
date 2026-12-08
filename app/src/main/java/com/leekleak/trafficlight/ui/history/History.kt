@@ -93,7 +93,6 @@ import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.rememberIs24HourFormat
 import com.leekleak.core.util.toLocaleHourOnlyString
-import com.leekleak.core.util.toLocaleHourString
 import com.leekleak.trafficlight.charts.LineGraph
 import com.leekleak.trafficlight.charts.ScrollableBarGraph
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
@@ -302,20 +301,10 @@ private fun HistoryGraphAndFilters(
     val hourView = uiState.listParam == ListParam.HourList
     val showHourGraph = hourView && hourGraphData.isNotEmpty()
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ScrollableBarGraph(
-            if (showHourGraph) hourGraphData else uiState.usage,
-            selectionMode = uiState.dateParams.timespan,
-        ) {
-            if (showHourGraph) {
-                uiState.hourList.getOrNull(it)?.let { hour -> updateHourQuery(hour.start.hour) }
-            } else {
-                updateDateQuery(
-                    uiState.timespanStartDate.plusDays(it.toLong()),
-                    uiState.dateParams.timespan
-                )
-            }
-        }
+    Column(
+        modifier = Modifier.padding(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         AnimatedContent(hourView) { hours ->
             if (hours) {
                 HourDaySelector(
@@ -335,15 +324,16 @@ private fun HistoryGraphAndFilters(
                 }
             }
         }
-        if (hourView) {
-            uiState.hourList.find { it.start.hour == uiState.selectedHour }?.let { hour ->
-                Text(
-                    text = hour.start.toLocalTime().toLocaleHourString(is24HourFormat) +
-                        " – " + hour.end.toLocalTime().toLocaleHourString(is24HourFormat),
-                    modifier = Modifier.fillMaxWidth(),
-                    color = colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelMedium,
+        ScrollableBarGraph(
+            if (showHourGraph) hourGraphData else uiState.usage,
+            selectionMode = uiState.dateParams.timespan,
+        ) {
+            if (showHourGraph) {
+                uiState.hourList.getOrNull(it)?.let { hour -> updateHourQuery(hour.start.hour) }
+            } else {
+                updateDateQuery(
+                    uiState.timespanStartDate.plusDays(it.toLong()),
+                    uiState.dateParams.timespan
                 )
             }
         }
