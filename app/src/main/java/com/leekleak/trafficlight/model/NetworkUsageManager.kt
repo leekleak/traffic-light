@@ -13,6 +13,7 @@ import com.leekleak.trafficlight.database.DataDirection.Download
 import com.leekleak.trafficlight.database.DataDirection.Upload
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
+import com.leekleak.trafficlight.database.DirectionSplit
 import com.leekleak.trafficlight.database.HourUsage
 import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
@@ -218,7 +219,15 @@ class NetworkUsageManager(
 
         return TimespanUsage(
             totalUsage = AppUsage(allApp, totalUsage),
-            appUsages = apps
+            appUsages = apps,
+            split1 = DirectionSplit(
+                upload = usage1.sumOf { it.upload },
+                download = usage1.sumOf { it.download },
+            ),
+            split2 = DirectionSplit(
+                upload = usage2.sumOf { it.upload },
+                download = usage2.sumOf { it.download },
+            ),
         )
     }
 

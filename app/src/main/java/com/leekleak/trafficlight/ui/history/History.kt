@@ -60,7 +60,6 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -94,7 +93,6 @@ import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.SearchField
 import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.components.SlideAnimatedVisibility
-import com.leekleak.core.ui.components.WeightedSlideAnimatedVisibility
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.theme.AppTheme
@@ -110,6 +108,7 @@ import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
+import com.leekleak.trafficlight.database.DirectionSplit
 import com.leekleak.trafficlight.database.DropdownItem
 import com.leekleak.trafficlight.database.HourUsage
 import com.leekleak.trafficlight.database.TimespanUsage
@@ -353,32 +352,24 @@ private fun HistoryGraphAndFilters(
 
 @Composable
 private fun RowScope.UsageOverviewCard(
-    visible: Boolean,
     usage: Long,
     background: Color = colorScheme.surfaceContainer,
     header: @Composable (Color) -> Unit,
 ) {
     val tint = contentColorFor(background)
-    val usageString by remember(usage) {
-        derivedStateOf { DataSize(usage).toString() }
-    }
+    val usageString = remember(usage) { DataSize(usage).toString() }
 
-    WeightedSlideAnimatedVisibility(
-        modifier = Modifier.fillMaxSize(),
-        visible = visible,
-        horizontal = true
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .background(background, MaterialTheme.shapes.small)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(background, MaterialTheme.shapes.small)
-                .padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            header(tint)
-            OverviewText(usageString, tint)
-        }
+        header(tint)
+        OverviewText(usageString, tint)
     }
 }
 
@@ -398,29 +389,69 @@ private fun OverviewText(text: String, tint: Color) {
 private fun HistoryOverviewCard(
     uiState: HistoryUiState,
 ) {
+    val validQueries = listOf(uiState.query1, uiState.query2).filter { it.dataType != DataType.None }
+    if (validQueries.isEmpty()) return
+    val showDirection = validQueries.size == 1 && validQueries.first().dataDirection == DataDirection.Bidirectional
+
     Row(
         modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth().height(IntrinsicSize.Max).clip(MaterialTheme.shapes.large),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        UsageOverviewCard(
-            visible = uiState.query1.dataType != DataType.None,
-            usage = uiState.timespanUsage.totalUsage.usage.usage1,
-            background = colorScheme.primaryContainer
-        ) { LegendIcons(uiState.query1, it) }
-        UsageOverviewCard(
-            visible = uiState.query1.dataType != DataType.None || uiState.query2.dataType != DataType.None,
-            usage = uiState.timespanUsage.totalUsage.usage.totalUsage,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.apps),
-                contentDescription = stringResource(R.string.all_apps),
-            )
+        if (showDirection) {
+            val isFirst = uiState.query1.dataType != DataType.None
+            val query = if (isFirst) uiState.query1 else uiState.query2
+            val split = if (isFirst) uiState.timespanUsage.split1 else uiState.timespanUsage.split2
+            UsageOverviewCard(
+                usage = split.upload,
+            ) {
+                Icon(
+                    painter = painterResource(DataDirection.Upload.iconRes),
+                    contentDescription = stringResource(R.string.upload),
+                    tint = it,
+                )
+            }
+            UsageOverviewCard(
+                usage = if (isFirst) {
+                    uiState.timespanUsage.totalUsage.usage.usage1
+                } else {
+                    uiState.timespanUsage.totalUsage.usage.usage2
+                },
+                background = if (isFirst) colorScheme.primary else colorScheme.tertiary,
+            ) { LegendIcons(query, it) }
+            UsageOverviewCard(
+                usage = split.download,
+            ) {
+                Icon(
+                    painter = painterResource(DataDirection.Download.iconRes),
+                    contentDescription = stringResource(R.string.download),
+                    tint = it,
+                )
+            }
+        } else {
+            if (uiState.query1.dataType != DataType.None) {
+                UsageOverviewCard(
+                    usage = uiState.timespanUsage.totalUsage.usage.usage1,
+                    background = colorScheme.primary,
+                ) { LegendIcons(uiState.query1, it) }
+            }
+            if (validQueries.size == 2) {
+                UsageOverviewCard(
+                    usage = uiState.timespanUsage.totalUsage.usage.totalUsage,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.apps),
+                        contentDescription = stringResource(R.string.all_apps),
+                        tint = it,
+                    )
+                }
+            }
+            if (uiState.query2.dataType != DataType.None) {
+                UsageOverviewCard(
+                    usage = uiState.timespanUsage.totalUsage.usage.usage2,
+                    background = colorScheme.tertiary,
+                ) { LegendIcons(uiState.query2, it) }
+            }
         }
-        UsageOverviewCard(
-            visible = uiState.query2.dataType != DataType.None,
-            usage = uiState.timespanUsage.totalUsage.usage.usage2,
-            background = colorScheme.tertiaryContainer
-        ) { LegendIcons(uiState.query2, it) }
     }
 }
 private fun LazyListScope.historyAppItems(
@@ -872,6 +903,7 @@ fun AppItem(
                 onClick()
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
             }
+            .padding(vertical = 1.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -940,7 +972,9 @@ private fun sampleHistoryUiState(): HistoryUiState {
                 AppUsage(tetheringApp, DayUsage(usage1 = 1_800_000_000L, usage2 = 320_000_000L)),
                 AppUsage(removedApp, DayUsage(usage1 = 240_000_000L, usage2 = 90_000_000L)),
                 AppUsage(otherUsersApp, DayUsage(usage1 = 96_000_000L, usage2 = 12_000_000L)),
-            )
+            ),
+            split1 = DirectionSplit(upload = 2_100_000_000L, download = 4_300_000_000L),
+            split2 = DirectionSplit(upload = 1_500_000_000L, download = 2_700_000_000L),
         ),
     )
 }
@@ -992,6 +1026,28 @@ private fun HistoryHourPreview() {
     AppTheme {
         History(
             uiState = sampleHourUiState(),
+            refresh = {},
+            updateDateQuery = { _, _ -> },
+            updateHourQuery = {},
+            updateQuery = { _, _ -> },
+            updateQueryUID = { _, _ -> },
+            updateQueries = { _, _ -> },
+            updateListQuery = {},
+            persistFilters = {},
+            resetFilters = {},
+            packageSettingsIntent = { null },
+        )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun HistoryDirectionalPreview() {
+    AppTheme {
+        History(
+            uiState = sampleHistoryUiState().copy(
+                query2 = UsageQuery(DataType.None),
+            ),
             refresh = {},
             updateDateQuery = { _, _ -> },
             updateHourQuery = {},

@@ -19,9 +19,16 @@ data class AppUsage(
     val usage: DayUsage,
 )
 
+data class DirectionSplit(
+    val upload: Long = 0L,
+    val download: Long = 0L,
+)
+
 data class TimespanUsage(
     val totalUsage: AppUsage = AppUsage(allApp, DayUsage()),
-    val appUsages: List<AppUsage> = emptyList()
+    val split1: DirectionSplit = DirectionSplit(),
+    val split2: DirectionSplit = DirectionSplit(),
+    val appUsages: List<AppUsage> = emptyList(),
 )
 
 data class HourUsage(
