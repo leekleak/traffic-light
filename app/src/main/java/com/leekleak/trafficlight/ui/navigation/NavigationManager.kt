@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -81,7 +79,7 @@ import org.koin.core.annotation.KoinExperimentalAPI
 
 private const val WIDESCREEN_BREAKPOINT = 600
 
-private val PillOutlineWidth = 1.dp
+private val PillOutlineWidth = 1.5.dp
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(KoinExperimentalAPI::class)
@@ -205,19 +203,17 @@ private fun BottomNavigationBar(
 
 @Composable
 private fun Modifier.pillGlass(hazeState: HazeState, shape: Shape): Modifier {
-    val screen = MaterialTheme.colorScheme.background
-    val tint = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-    val solid = tint.compositeOver(screen)
+    val bg = MaterialTheme.colorScheme.background
 
-    if (!LocalBlurEnabled.current) return clip(shape).background(solid, shape)
+    if (!LocalBlurEnabled.current) return clip(shape).background(bg, shape)
 
     return clip(shape).hazeBlur(
         HazeInput.Sources(hazeState),
-        remember(tint, screen) {
+        remember( bg) {
             HazeBlurStyle {
-                backgroundColor(screen)
-                colorEffects(listOf(HazeColorEffect.tint(solid.copy(alpha = 0.8f))))
-                fallbackColorEffect(HazeColorEffect.tint(solid))
+                backgroundColor(bg)
+                colorEffects(listOf(HazeColorEffect.tint(bg.copy(alpha = 0.8f))))
+                fallbackColorEffect(HazeColorEffect.tint(bg))
             }
         },
     )
@@ -315,9 +311,7 @@ fun NavigationButton(
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer.copy(
-                    alpha = 0.72f
-                )
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
             } else {
                 Color.Transparent
             },
@@ -327,14 +321,6 @@ fun NavigationButton(
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
         ),
-        border = if (selected) {
-            BorderStroke(
-                PillOutlineWidth,
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-            )
-        } else {
-            null
-        },
         onClick = {
             if (navigator.current::class != route::class) {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
