@@ -127,35 +127,30 @@ data class DataPlan(
     }
 
     fun getStartDate(next: Boolean = false): LocalDateTime {
-        val now = LocalDateTime.now()
-        val startDateTime = fromTimestamp(startDate)
-        return when (interval) {
-            TimeInterval.MONTH -> {
-                val monthsBetween = ChronoUnit.MONTHS.between(startDateTime, now)
-                var currentPeriodStart = startDateTime.plusMonths(monthsBetween)
-                if (currentPeriodStart > now) {
-                    currentPeriodStart = currentPeriodStart.minusMonths(1)
-                }
-                if (next) currentPeriodStart.plusMonths(1) else currentPeriodStart
-            }
-            TimeInterval.DAY -> {
-                val daysBetween = ChronoUnit.DAYS.between(startDateTime, now)
-                val periodsBetween = daysBetween / intervalMultiplier
-                var currentPeriodStart = startDateTime.plusDays(periodsBetween * intervalMultiplier)
-                if (currentPeriodStart > now) {
-                    currentPeriodStart = currentPeriodStart.minusDays(intervalMultiplier.toLong())
-                }
-                if (next) currentPeriodStart.plusDays(intervalMultiplier.toLong()) else currentPeriodStart
-            }
-        }
+        val index = periodIndexAt(LocalDateTime.now())
+        return periodBoundary(if (next) index + 1 else index)
     }
 
-    private fun calculateNextReset(from: Long): Long {
-        val date = fromTimestamp(from)
+    private fun calculateNextReset(from: Long): Long =
+        periodBoundary(periodIndexAt(fromTimestamp(from)) + 1).toTimestamp()
+
+    private fun periodBoundary(index: Long): LocalDateTime {
+        val anchor = fromTimestamp(startDate)
         return when (interval) {
-            TimeInterval.MONTH -> date.plusMonths(1).toTimestamp()
-            TimeInterval.DAY -> date.plusDays(intervalMultiplier.toLong()).toTimestamp()
+            TimeInterval.MONTH -> anchor.plusMonths(index)
+            TimeInterval.DAY -> anchor.plusDays(index * intervalMultiplier)
         }
+    }
+    
+    private fun periodIndexAt(at: LocalDateTime): Long {
+        val anchor = fromTimestamp(startDate)
+        var index = when (interval) {
+            TimeInterval.MONTH -> ChronoUnit.MONTHS.between(anchor, at)
+            TimeInterval.DAY -> ChronoUnit.DAYS.between(anchor, at) / intervalMultiplier
+        }
+        while (periodBoundary(index) > at) index--
+        while (periodBoundary(index + 1) <= at) index++
+        return index
     }
 
     suspend fun updateUsage(networkUsageManager: NetworkUsageManager): DataPlan = withContext(Dispatchers.Default) {

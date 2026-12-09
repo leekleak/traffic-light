@@ -16,6 +16,7 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -447,6 +448,70 @@ class DataPlanTest {
         assertEquals("Original plan extra usage should be unchanged", 0L, plan.extras[0].dataUsed)
         assertEquals("Original plan main usage should be unchanged", 1000L, plan.mainDataUsed)
         assertEquals("Original plan lastUpdateStamp should be unchanged", lastUpdate, plan.lastUpdateStamp)
+    }
+
+    @Test
+    fun `next reset is never in the past for an anchor on the 31st`() {
+        setCurrentTime(LocalDateTime.of(2026, 12, 30, 12, 0))
+        val plan = DataPlan(
+            hashedSubscriberID = "hash",
+            encryptedSubscriberID = "enc",
+            startDate = LocalDate.of(2026, 10, 31).atStartOfDay().toTimestamp(),
+        )
+
+        assertEquals(LocalDate.of(2026, 11, 30).atStartOfDay(), plan.getStartDate(next = false))
+        assertEquals(LocalDate.of(2026, 12, 31).atStartOfDay(), plan.getStartDate(next = true))
+        assertFalse(plan.getRemainingDuration().isNegative)
+    }
+
+    @Test
+    fun `clamped end of short month starts a new period`() {
+        setCurrentTime(LocalDateTime.of(2027, 2, 28, 12, 0))
+        val plan = DataPlan(
+            hashedSubscriberID = "hash",
+            encryptedSubscriberID = "enc",
+            startDate = LocalDate.of(2027, 1, 31).atStartOfDay().toTimestamp(),
+        )
+
+        assertEquals(LocalDate.of(2027, 2, 28).atStartOfDay(), plan.getStartDate(next = false))
+        assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay(), plan.getStartDate(next = true))
+    }
+
+    @Test
+    fun `stored period follows the anchor across a short month`() = runTest {
+        setCurrentTime(LocalDateTime.of(2027, 2, 10, 12, 0))
+        val anchor = LocalDate.of(2027, 1, 31).atStartOfDay()
+        val plan = DataPlan(
+            hashedSubscriberID = "hash",
+            encryptedSubscriberID = "enc",
+            startDate = anchor.toTimestamp(),
+            mainStartStamp = anchor.toTimestamp(),
+            mainExpiryStamp = LocalDate.of(2027, 2, 28).atStartOfDay().toTimestamp(),
+            lastUpdateStamp = LocalDateTime.of(2027, 2, 10, 12, 0).toTimestamp(),
+            configured = true,
+        )
+
+        setCurrentTime(LocalDateTime.of(2027, 4, 15, 12, 0))
+        val updated = plan.updateUsage(networkUsageManager)
+
+        assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay(), updated.getStartDate(next = false))
+        assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay().toTimestamp(), updated.mainStartStamp)
+        assertEquals(LocalDate.of(2027, 4, 30).atStartOfDay().toTimestamp(), updated.mainExpiryStamp)
+    }
+
+    @Test
+    fun `custom day period before anchor rolls back a full period`() {
+        setCurrentTime(LocalDateTime.of(2026, 12, 9, 12, 0))
+        val plan = DataPlan(
+            hashedSubscriberID = "hash",
+            encryptedSubscriberID = "enc",
+            startDate = LocalDate.of(2026, 12, 20).atStartOfDay().toTimestamp(),
+            interval = TimeInterval.DAY,
+            intervalMultiplier = 7,
+        )
+
+        assertEquals(LocalDate.of(2026, 12, 6).atStartOfDay(), plan.getStartDate(next = false))
+        assertEquals(LocalDate.of(2026, 12, 13).atStartOfDay(), plan.getStartDate(next = true))
     }
 
     private fun setBucketFields(bucket: NetworkStats.Bucket, uid: Int = 0, txBytes: Long = 0, rxBytes: Long = 0, startTime: Long = 0, endTime: Long = 0) {
