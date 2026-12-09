@@ -34,6 +34,7 @@ import com.leekleak.trafficlight.model.PermissionManager
 import com.leekleak.trafficlight.model.UsagePeriod
 import com.leekleak.trafficlight.model.indexContaining
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -44,6 +45,7 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 
 const val MAX_DAYS = 90
 const val MAX_WEEKS = 16
@@ -147,14 +149,19 @@ class HistoryVM(
         LaunchedEffect(bars) { bars.source.run() }
         val barSource = bars.source
 
+        val usageDateParams by produceState(dateParams, dateParams) {
+            if (value.timespan == dateParams.timespan) delay(50.milliseconds)
+            value = dateParams
+        }
+
         val timespanUsage: TimespanUsage = if (appFiltered) {
             TimespanUsage()
         } else {
             val list by produceState(
                 initialValue = TimespanUsage(),
-                refresh, dateParams, query1, query2
+                refresh, usageDateParams, query1, query2
             ) {
-                val [start, end] = dateParams.getStartEnd()
+                val [start, end] = usageDateParams.getStartEnd()
                 value = networkUsageManager.getAllAppUsage(
                     startStamp = start.toTimestamp(),
                     endStamp = end.toTimestamp(),
