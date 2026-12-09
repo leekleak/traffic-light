@@ -841,7 +841,8 @@ fun AppItem(
     ) {
         LineGraph(
             maximum = maximum,
-            data = Pair(graphUsage1, graphUsage2),
+            usage1 = graphUsage1,
+            usage2 = graphUsage2,
             icon = { Box(modifier = Modifier.padding(start = 4.dp)) { icon() } },
         )
     }
