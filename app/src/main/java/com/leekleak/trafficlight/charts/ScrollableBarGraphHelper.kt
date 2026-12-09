@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.leekleak.trafficlight.charts.model.ScrollableBarData
+import com.leekleak.trafficlight.charts.model.ScrollableBarSource
 import kotlin.math.max
 
 internal val ScrollableBarCullingError = 64.dp
@@ -42,8 +42,7 @@ internal data class ScrollableBarGraphStyle(
 )
 
 internal class ScrollableBarGraphRenderModel(
-    val data: List<ScrollableBarData>,
-    val ratios: FloatArray,
+    val source: ScrollableBarSource,
     val months: List<MonthLabel>,
     val style: ScrollableBarGraphStyle,
     val labels: ScrollableBarLabelCache,
@@ -80,7 +79,8 @@ internal fun DrawScope.drawScrollableBarGraph(
     maxLabel: TextLayoutResult,
     selectedIndex: Int,
 ) {
-    val data = model.data
+    val source = model.source
+    val count = source.count
     val labels = model.labels
     val style = model.style
     val months = model.months
@@ -99,13 +99,14 @@ internal fun DrawScope.drawScrollableBarGraph(
         path1.rewind()
         path2.rewind()
 
-        for (i in data.indices) {
+        for (i in 0 until count) {
             val x1 = (barWidth * i) + xOffset
             val x2 = x1 + barWidth
             if (x2 < -error || x1 > (size.width + error)) continue
 
             val yOffset = state.heights[i].value * gridHeight
             if (yOffset < 1f) continue
+            val value = source.value(i) ?: continue
 
             val rect = Rect(
                 top = max(gridHeight - yOffset * state.stretch[i].value, 0f),
@@ -113,7 +114,7 @@ internal fun DrawScope.drawScrollableBarGraph(
                 right = x2 - barPadding,
                 bottom = gridHeight - barPadding,
             )
-            val ratio = model.ratios[i]
+            val ratio = if (value.total != 0L) value.y1.toFloat() / value.total else 0f
             if (ratio != 0f) {
                 path1.addRoundRect(
                     RoundRect(
@@ -151,13 +152,13 @@ internal fun DrawScope.drawScrollableBarGraph(
 
         drawLine(
             start = Offset(xOffset, gridHeight),
-            end = Offset(barWidth * data.size + xOffset, gridHeight),
+            end = Offset(barWidth * count + xOffset, gridHeight),
             color = style.gridColor,
             strokeWidth = lineWidth,
         )
 
         val tickLength = TickLength.toPx()
-        for (i in 0..data.size) {
+        for (i in 0..count) {
             val x = (barWidth * i) + xOffset
             if (x < -error || x > size.width + error) continue
             drawLine(
@@ -174,13 +175,14 @@ internal fun DrawScope.drawScrollableBarGraph(
         val pillSize = Size(barWidth, HighlightPillHeight.toPx())
         val pillCorner = CornerRadius(HighlightPillCornerRadius.toPx())
 
-        for (i in data.indices) {
+        for (i in 0 until count) {
             val x1 = (barWidth * i) + xOffset
             val x2 = x1 + barWidth
             if (x2 < -error || x1 > (size.width + error)) continue
 
-            val label = data[i].label ?: continue
-            if (data[i].highlight) {
+            val meta = source.meta(i)
+            val label = meta.label ?: continue
+            if (meta.highlight) {
                 drawRoundRect(
                     color = style.onBackgroundColor,
                     topLeft = Offset(x1, pillTop),
@@ -191,7 +193,7 @@ internal fun DrawScope.drawScrollableBarGraph(
             val result = if (i == selectedIndex) labels.underlined(label) else labels.plain(label)
             drawText(
                 textLayoutResult = result,
-                color = if (data[i].highlight) style.backgroundColor else style.gridColor,
+                color = if (meta.highlight) style.backgroundColor else style.gridColor,
                 topLeft = Offset(
                     barWidth * (i + 0.5f) + xOffset - result.size.width / 2f,
                     size.height - result.firstBaseline

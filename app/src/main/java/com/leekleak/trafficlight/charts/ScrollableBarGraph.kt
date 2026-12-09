@@ -40,7 +40,7 @@ import androidx.graphics.shapes.toPath
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.px
-import com.leekleak.trafficlight.charts.model.ScrollableBarData
+import com.leekleak.trafficlight.charts.model.ScrollableBarSource
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -51,13 +51,13 @@ private val MinBarWidth = 32.dp
 
 @Composable
 fun ScrollableBarGraph(
-    data: List<ScrollableBarData>,
+    source: ScrollableBarSource,
     minBarWidth: Dp = MinBarWidth,
     onSelect: (i: Int) -> Unit,
 ) {
     BoxWithConstraints {
         ScrollableBarGraphContent(
-            data = data,
+            source = source,
             minBarWidth = minBarWidth,
             onSelect = onSelect,
             availableWidth = maxWidth,
@@ -68,11 +68,12 @@ fun ScrollableBarGraph(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ScrollableBarGraphContent(
-    data: List<ScrollableBarData>,
+    source: ScrollableBarSource,
     minBarWidth: Dp,
     onSelect: (i: Int) -> Unit,
     availableWidth: Dp,
 ) {
+    val count = source.count
     val scope = rememberCoroutineScope()
     val textMeasurer = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
@@ -84,14 +85,14 @@ private fun ScrollableBarGraphContent(
         with(density) { (availableWidth - (CanvasHorizontalPadding * 2)).toPx() }
     }
     val minBarWidthPx = minBarWidth.px
-    val barWidth = remember(canvasWidth, minBarWidthPx, data.size) {
+    val barWidth = remember(canvasWidth, minBarWidthPx, count) {
         var barCount = (canvasWidth / minBarWidthPx).roundToInt().coerceAtLeast(1)
         barCount += if ((barCount % 2) == 0) 1 else 0
 
         // Crashes if user tries to scroll when bars don't fill the screen,
         // but that seems like a very annoying and niche (prob only tablets) issue to model
         // extra behavior for, so better to just stretch the bars.
-        val fitBarCount = minOf(barCount, data.size.coerceAtLeast(1))
+        val fitBarCount = minOf(barCount, count.coerceAtLeast(1))
         canvasWidth / fitBarCount
     }
     val cullingError = ScrollableBarCullingError.px
@@ -116,69 +117,76 @@ private fun ScrollableBarGraphContent(
             selectorPath = selectorPath,
         )
     }
-    val model = remember(data, style) {
+    val model = remember(source, style) {
         ScrollableBarGraphRenderModel(
-            data = data,
-            ratios = FloatArray(data.size) { i ->
-                val bar = data[i]
-                if (bar.y1 + bar.y2 != 0L) bar.y1.toFloat() / (bar.y1 + bar.y2) else 0f
-            },
-            months = data.mapIndexedNotNull { i, bar ->
-                bar.monthLabel?.let { MonthLabel(name = it, startIndex = i) }
+            source = source,
+            months = (0 until count).mapNotNull { i ->
+                source.meta(i).monthLabel?.let { MonthLabel(name = it, startIndex = i) }
             },
             style = style,
             labels = labels,
         )
     }
 
-    val barHeights = remember(data.size) { List(data.size) { Animatable(0f) } }
-    val barAnimation = remember(data.size) { List(data.size) { Animatable(0f) } }
-    val state = remember(canvasWidth, barWidth, data.size) {
+    val barHeights = remember(count) { List(count) { Animatable(0f) } }
+    val barAnimation = remember(count) { List(count) { Animatable(0f) } }
+    val state = remember(canvasWidth, barWidth, count) {
         ScrollableBarGraphState(
             scope = scope,
             canvasWidth = canvasWidth,
             barWidth = barWidth,
-            barCount = data.size,
+            barCount = count,
             heights = barHeights,
             stretch = barAnimation,
         )
     }
 
-    val visibleRange by remember(data.size, barWidth, canvasWidth, cullingError) {
+    val visibleRange by remember(count, barWidth, canvasWidth, cullingError) {
         derivedStateOf {
             val first = ceil((-cullingError - state.offset.value - barWidth) / barWidth)
                 .toInt().coerceAtLeast(0)
             val last = floor(((canvasWidth + cullingError) - state.offset.value) / barWidth)
-                .toInt().coerceAtMost(data.lastIndex)
+                .toInt().coerceAtMost(count - 1)
             first..last
         }
     }
 
-    val currentMax by remember(data, metric, barWidth, canvasWidth) {
+    LaunchedEffect(source, state) {
+        snapshotFlow { visibleRange }.collect { range ->
+            if (range.isEmpty()) return@collect
+            val prefetch = range.last - range.first + 1
+            source.request((range.first - prefetch)..(range.last + prefetch))
+        }
+    }
+
+    val currentMax by remember(source, metric, barWidth, canvasWidth) {
         derivedStateOf {
-            val absMaxY = visibleRange.maxOfOrNull { data[it].y1 + data[it].y2 } ?: 0L
+            var absMaxY = 0L
+            for (i in visibleRange) absMaxY = maxOf(absMaxY, source.value(i)?.total ?: 0L)
             if (absMaxY != 0L) DataSize(absMaxY).getComparisonValue(metric) else 0L
         }
     }
 
-    val maxLabel by remember(data, metric, barWidth, canvasWidth, labels) {
+    val maxLabel by remember(source, metric, barWidth, canvasWidth, labels) {
         derivedStateOf {
             val [maxValue, _, maxUnit] = DataSize(currentMax).toStringParts(metric = metric)
             labels.plain("$maxValue $maxUnit")
         }
     }
 
-    LaunchedEffect(data, metric, barWidth, canvasWidth, cullingError) {
-        snapshotFlow { currentMax to visibleRange }.collect { [max, range] ->
-            data.forEachIndexed { index, item ->
-                val target = (item.y1 + item.y2).toFloat() / max.coerceAtLeast(1L)
-                val bar = barHeights[index]
-                if (index in range) {
-                    if (bar.value != target && bar.targetValue != target) {
+    LaunchedEffect(source, state, metric) {
+        snapshotFlow {
+            val max = currentMax.coerceAtLeast(1L).toFloat()
+            visibleRange to List(count) { i -> source.value(i)?.let { it.total / max } }
+        }.collect { [range, targets] ->
+            targets.forEachIndexed { index, target ->
+                val bar = state.heights[index]
+                when {
+                    target == null -> if (bar.value != 0f || bar.targetValue != 0f) bar.snapTo(0f)
+                    index in range -> if (bar.value != target && bar.targetValue != target) {
                         this@LaunchedEffect.launch { bar.animateTo(target, tween()) }
                     }
-                } else if (bar.value != target) {
-                    bar.snapTo(target)
+                    bar.value != target -> bar.snapTo(target)
                 }
             }
         }
@@ -201,18 +209,18 @@ private fun ScrollableBarGraphContent(
         }
     }
 
-    val currentSelected by remember(data, barWidth, canvasWidth) {
+    val currentSelected by remember(state) {
         derivedStateOf {
             ((state.selectorOffsetSnapped.value - state.offset.value) / barWidth)
                 .roundToInt()
-                .coerceIn(0, data.lastIndex.coerceAtLeast(0))
+                .coerceIn(0, (count - 1).coerceAtLeast(0))
         }
     }
 
-    var selectorIndex by remember(data.size) { mutableIntStateOf(data.size - 1) }
+    var selectorIndex by remember(count) { mutableIntStateOf(count - 1) }
     val currentOnSelect by rememberUpdatedState(onSelect)
-
-    LaunchedEffect(data, barWidth, canvasWidth) {
+    
+    LaunchedEffect(source, state) {
         snapshotFlow { currentSelected }.collect {
             if (it != selectorIndex) {
                 haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)

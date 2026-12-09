@@ -4,16 +4,23 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.annotation.IntRange
 import androidx.appstate.transform.transform
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.BuildConfig
+import com.leekleak.trafficlight.charts.StreamingBarSource
+import com.leekleak.trafficlight.charts.model.BarValue
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
+import com.leekleak.trafficlight.charts.model.ScrollableBarSource
+import com.leekleak.trafficlight.charts.model.StaticBarSource
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.HistoryPreferenceRepo
 import com.leekleak.trafficlight.database.HourUsage
@@ -26,10 +33,10 @@ import com.leekleak.trafficlight.model.AppManager.Companion.tetheringApp
 import com.leekleak.trafficlight.model.DataUID
 import com.leekleak.trafficlight.model.NetworkUsageManager
 import com.leekleak.trafficlight.model.PermissionManager
+import com.leekleak.trafficlight.model.UsagePeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -48,8 +55,22 @@ private data class HistoryInputs(
     val selectedHour: Int = 22,
 )
 
+private class BarGeneration(
+    val periods: List<UsagePeriod>,
+    val source: StreamingBarSource,
+) {
+    fun valuesFor(newPeriods: List<UsagePeriod>): Map<Int, BarValue> {
+        val byBounds = source.displayedValues().mapKeys { [i, _] -> periods[i].start to periods[i].end }
+        return buildMap {
+            newPeriods.forEachIndexed { i, period ->
+                byBounds[period.start to period.end]?.let { put(i, it) }
+            }
+        }
+    }
+}
+
 data class HistoryUiState(
-    val usage: List<ScrollableBarData> = List(MAX_DAYS) { ScrollableBarData() },
+    val barSource: ScrollableBarSource = StaticBarSource(List(MAX_DAYS) { ScrollableBarData() }),
     val query1: UsageQuery = UsageQuery(DataType.Mobile),
     val query2: UsageQuery = UsageQuery(DataType.Wifi),
     val dateParams: DateParams = DateParams(LocalDate.now(), Timespan.Day),
@@ -80,6 +101,7 @@ class HistoryVM(
 ): ViewModel() {
     private val refreshTrigger = MutableStateFlow(0)
     private val inputs = MutableStateFlow(HistoryInputs())
+    private var previousBars: BarGeneration? = null
 
     val uiState: State<HistoryUiState> = transform(
         initialValue = HistoryUiState(),
@@ -101,39 +123,25 @@ class HistoryVM(
         val shizukuPermissionGranted by permissionManager.shizukuPermissionGranted.collectAsState()
         val shizukuRunning by permissionManager.shizukuRunning.collectAsState()
 
-        val usage by produceState(
-            initialValue = List(
-                when (dateParams.timespan) {
-                    Timespan.Day, Timespan.Hour -> MAX_DAYS
-                    Timespan.Week -> MAX_WEEKS
-                    Timespan.Month -> MAX_MONTHS
-                }
-            ) { ScrollableBarData() },
-            refresh, query1, query2, dateParams.timespan,
-        ) {
-            val [startDate, endDate] = getDatesForTimespan(dateParams.timespan)
-            value = when (dateParams.timespan) {
-                Timespan.Day -> networkUsageManager.daysUsage(
-                    startDate = startDate,
-                    endDate = endDate,
-                    usageQuery1 = query1,
-                    usageQuery2 = query2,
-                )
-                Timespan.Week -> networkUsageManager.weeksUsage(
-                    startDate = startDate,
-                    endDate = endDate,
-                    usageQuery1 = query1,
-                    usageQuery2 = query2,
-                )
-                Timespan.Month -> networkUsageManager.monthsUsage(
-                    startDate = startDate,
-                    endDate = endDate,
-                    usageQuery1 = query1,
-                    usageQuery2 = query2,
-                )
-                Timespan.Hour -> flowOf(emptyList())
-            }.first()
+        val barTimespan = if (dateParams.timespan == Timespan.Hour) Timespan.Day else dateParams.timespan
+        val bars = remember(refresh, query1, query2, barTimespan) {
+            val [startDate, endDate] = getDatesForTimespan(barTimespan)
+            val periods = when (barTimespan) {
+                Timespan.Week -> networkUsageManager.weekPeriods(startDate, endDate)
+                Timespan.Month -> networkUsageManager.monthPeriods(startDate, endDate)
+                else -> networkUsageManager.dayPeriods(startDate, endDate)
+            }
+            val source = StreamingBarSource(
+                metas = periods.map { it.meta },
+                placeholders = previousBars?.valuesFor(periods).orEmpty(),
+            ) { i ->
+                networkUsageManager.periodUsage(periods[i], query1, query2)
+            }
+            BarGeneration(periods, source)
         }
+        SideEffect { previousBars = bars }
+        LaunchedEffect(bars) { bars.source.run() }
+        val barSource = bars.source
 
         val timespanUsage: TimespanUsage = if (appFiltered) {
             TimespanUsage()
@@ -177,7 +185,7 @@ class HistoryVM(
         }
 
         HistoryUiState(
-            usage = usage,
+            barSource = barSource,
             query1 = query1,
             query2 = query2,
             dateParams = dateParams,

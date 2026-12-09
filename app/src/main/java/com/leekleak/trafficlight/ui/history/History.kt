@@ -100,6 +100,7 @@ import com.leekleak.core.util.toLocaleHourOnlyString
 import com.leekleak.trafficlight.charts.LineGraph
 import com.leekleak.trafficlight.charts.ScrollableBarGraph
 import com.leekleak.trafficlight.charts.model.ScrollableBarData
+import com.leekleak.trafficlight.charts.model.StaticBarSource
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
@@ -294,14 +295,16 @@ private fun HistoryGraphAndFilters(
     updateHourQuery: (Int) -> Unit,
 ) {
     val is24HourFormat by rememberIs24HourFormat()
-    val hourGraphData = remember(uiState.hourList, is24HourFormat) {
-        uiState.hourList.map { hour ->
-            ScrollableBarData(
-                y1 = hour.usage.usage1,
-                y2 = hour.usage.usage2,
-                label = hour.start.toLocalTime().toLocaleHourOnlyString(is24HourFormat),
-            )
-        }
+    val hourGraphSource = remember(uiState.hourList, is24HourFormat) {
+        StaticBarSource(
+            data = uiState.hourList.map { hour ->
+                ScrollableBarData(
+                    y1 = hour.usage.usage1,
+                    y2 = hour.usage.usage2,
+                    label = hour.start.toLocalTime().toLocaleHourOnlyString(is24HourFormat),
+                )
+            }
+        )
     }
     val hourView = uiState.dateParams.timespan == Timespan.Hour
 
@@ -310,7 +313,7 @@ private fun HistoryGraphAndFilters(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ScrollableBarGraph(
-            data = if (hourView) hourGraphData else uiState.usage,
+            source = if (hourView) hourGraphSource else uiState.barSource,
             minBarWidth = when (uiState.dateParams.timespan) {
                 Timespan.Month -> 104.dp
                 Timespan.Week -> 56.dp
@@ -914,7 +917,7 @@ private fun sampleHistoryUiState(): HistoryUiState {
         )
     }
     return HistoryUiState(
-        usage = usage,
+        barSource = StaticBarSource(usage),
         timespanUsage = TimespanUsage(
             totalUsage = AppUsage(allApp, DayUsage(usage1 = 6_400_000_000L, usage2 = 4_200_000_000L)),
             appUsages = listOf(

@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.util.Collections
 import java.util.Locale
 import java.util.TimeZone
 
@@ -155,77 +156,102 @@ class NetworkUsageManagerTest {
     }
 
     @Test
-    fun `weeksUsage flow emits one bar per aligned week`() = runTest {
+    fun `dayPeriods labels days and marks month starts`() {
         val defaultLocale = Locale.getDefault()
         Locale.setDefault(Locale.US)
         try {
-            val startDate = LocalDate.of(2023, 10, 2)
-            val endDate = LocalDate.of(2023, 10, 23)
-            val query1 = UsageQuery(DataType.Mobile)
+            val periods = networkUsageManager.dayPeriods(LocalDate.of(2023, 9, 29), LocalDate.of(2023, 10, 3))
 
-            // Each period queries in parallel, so every call needs its own one-bucket summary
-            every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
-                val summary = mockk<NetworkStats>(relaxed = true)
-                var consumed = false
-                every { summary.hasNextBucket() } answers { !consumed }
-                every { summary.getNextBucket(any()) } answers {
-                    setBucketFields(it.invocation.args[0] as NetworkStats.Bucket, uid = 1001, txBytes = 500L, rxBytes = 500L)
-                    consumed = true
-                    true
-                }
-                summary
-            }
-
-            networkUsageManager.weeksUsage(startDate, endDate, query1).test {
-                val updated = awaitItem()
-                assertEquals(4, updated.size)
-                assertEquals("40", updated[0].label)
-                assertEquals("October", updated[0].monthLabel)
-                assertNull(updated[1].monthLabel)
-                assertEquals(1000L, updated[0].y1)
-                assertEquals(1000L, updated[3].y1)
-
-                awaitComplete()
-            }
+            assertEquals(4, periods.size)
+            assertEquals(LocalDate.of(2023, 9, 29), periods[0].start)
+            assertEquals(LocalDate.of(2023, 9, 30), periods[0].end)
+            assertEquals("29", periods[0].meta.label)
+            assertEquals("September", periods[0].meta.monthLabel)
+            assertNull(periods[1].meta.monthLabel)
+            assertEquals("October", periods[2].meta.monthLabel)
+            // 2023-10-01 is a Sunday, the US first day of week
+            assertEquals(true, periods[2].meta.highlight)
+            assertEquals(false, periods[3].meta.highlight)
         } finally {
             Locale.setDefault(defaultLocale)
         }
     }
 
     @Test
-    fun `monthsUsage flow emits one bar per month`() = runTest {
+    fun `weekPeriods emits one aligned period per week`() {
         val defaultLocale = Locale.getDefault()
         Locale.setDefault(Locale.US)
         try {
-            val startDate = LocalDate.of(2023, 9, 15)
-            val endDate = LocalDate.of(2023, 12, 1)
-            val query1 = UsageQuery(DataType.Mobile)
+            val periods = networkUsageManager.weekPeriods(LocalDate.of(2023, 10, 2), LocalDate.of(2023, 10, 23))
 
-            every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
-                val summary = mockk<NetworkStats>(relaxed = true)
-                var consumed = false
-                every { summary.hasNextBucket() } answers { !consumed }
-                every { summary.getNextBucket(any()) } answers {
-                    setBucketFields(it.invocation.args[0] as NetworkStats.Bucket, uid = 1001, txBytes = 500L, rxBytes = 500L)
-                    consumed = true
-                    true
-                }
-                summary
-            }
-
-            networkUsageManager.monthsUsage(startDate, endDate, query1).test {
-                val updated = awaitItem()
-                assertEquals(3, updated.size)
-                assertEquals("September", updated[0].label)
-                assertEquals("2023", updated[0].monthLabel)
-                assertNull(updated[1].monthLabel)
-                assertEquals(1000L, updated[1].y1)
-
-                awaitComplete()
-            }
+            assertEquals(4, periods.size)
+            assertEquals(LocalDate.of(2023, 10, 1), periods[0].start)
+            assertEquals(LocalDate.of(2023, 10, 8), periods[0].end)
+            assertEquals("40", periods[0].meta.label)
+            assertEquals("October", periods[0].meta.monthLabel)
+            assertNull(periods[1].meta.monthLabel)
         } finally {
             Locale.setDefault(defaultLocale)
         }
+    }
+
+    @Test
+    fun `monthPeriods emits one period per month`() {
+        val defaultLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            val periods = networkUsageManager.monthPeriods(LocalDate.of(2023, 9, 15), LocalDate.of(2023, 12, 1))
+
+            assertEquals(3, periods.size)
+            assertEquals(LocalDate.of(2023, 9, 1), periods[0].start)
+            assertEquals(LocalDate.of(2023, 10, 1), periods[0].end)
+            assertEquals("September", periods[0].meta.label)
+            assertEquals("2023", periods[0].meta.monthLabel)
+            assertNull(periods[1].meta.monthLabel)
+        } finally {
+            Locale.setDefault(defaultLocale)
+        }
+    }
+
+    @Test
+    fun `periodUsage queries both series over the period bounds`() = runTest {
+        val period = networkUsageManager.weekPeriods(LocalDate.of(2023, 10, 2), LocalDate.of(2023, 10, 3))[0]
+        val query1 = UsageQuery(DataType.Mobile)
+        val query2 = UsageQuery(DataType.Wifi)
+
+        // Both series are queried concurrently on IO threads
+        val starts = Collections.synchronizedList(mutableListOf<Long>())
+        val ends = Collections.synchronizedList(mutableListOf<Long>())
+        every { networkStatsManager.querySummary(any(), any(), capture(starts), capture(ends)) } answers {
+            val queryIndex = it.invocation.args[0] as Int
+            val summary = mockk<NetworkStats>(relaxed = true)
+            var consumed = false
+            every { summary.hasNextBucket() } answers { !consumed }
+            every { summary.getNextBucket(any()) } answers {
+                val bytes = if (queryIndex == DataType.Mobile.queryIndex) 500L else 50L
+                setBucketFields(it.invocation.args[0] as NetworkStats.Bucket, uid = 1001, txBytes = bytes, rxBytes = bytes)
+                consumed = true
+                true
+            }
+            summary
+        }
+
+        val value = networkUsageManager.periodUsage(period, query1, query2)
+
+        assertEquals(1000L, value.y1)
+        assertEquals(100L, value.y2)
+        assertEquals(setOf(period.start.toTimestamp()), starts.toSet())
+        assertEquals(setOf(period.end.toTimestamp()), ends.toSet())
+    }
+
+    @Test
+    fun `periodUsage leaves missing series at zero`() = runTest {
+        val period = networkUsageManager.dayPeriods(LocalDate.of(2023, 10, 1), LocalDate.of(2023, 10, 2))[0]
+
+        val value = networkUsageManager.periodUsage(period, usageQuery1 = null, usageQuery2 = null)
+
+        assertEquals(0L, value.y1)
+        assertEquals(0L, value.y2)
     }
 
     @Test
