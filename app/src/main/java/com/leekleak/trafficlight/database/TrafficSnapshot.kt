@@ -48,8 +48,11 @@ class TrafficSnapshotManager(
 
     init {
         connectivityManager.allNetworks.forEach { network ->
-            connectivityManager.getLinkProperties(network)?.interfaceName?.let { name ->
-                activeInterfaceNames[network] = name
+            val isNormal = connectivityManager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            if (isNormal == true) {
+                connectivityManager.getLinkProperties(network)?.interfaceName?.let { name ->
+                    activeInterfaceNames[network] = name
+                }
             }
         }
         scope.launch {
