@@ -89,6 +89,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,6 +161,7 @@ import com.leekleak.trafficlight.database.TimeInterval
 import com.leekleak.trafficlight.model.DataUID
 import com.leekleak.trafficlight.model.search
 import com.leekleak.trafficlight.ui.theme.backgrounds
+import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -532,12 +534,15 @@ fun DataPlanConfig(
                 }
             }
             Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding()) {
+                val scope = rememberCoroutineScope()
                 FloatingActionButton(
                     modifier = Modifier.padding(16.dp),
                     onClick = {
-                        viewModel.save()
-                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                        navigator.goBack()
+                        scope.launch {
+                            viewModel.save()
+                            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                            navigator.goBack()
+                        }
                     }
                 ) {
                     Icon(

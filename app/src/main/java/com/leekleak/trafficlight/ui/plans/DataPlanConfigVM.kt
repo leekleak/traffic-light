@@ -119,11 +119,9 @@ class DataPlanConfigVM (
         }
     }
 
-    fun save() {
-        viewModelScope.launch(Dispatchers.IO) {
-            dataPlanManager.saveConfiguredPlan(newPlan.value)
-            shizukuServicesProvider.updateSimData()
-        }
+    suspend fun save() {
+        dataPlanManager.saveConfiguredPlan(newPlan.value)
+        shizukuServicesProvider.updateSimData()
     }
 
     fun updatePlan(function: (DataPlan) -> DataPlan) = newPlan.update(function)
