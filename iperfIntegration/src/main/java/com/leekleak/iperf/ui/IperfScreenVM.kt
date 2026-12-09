@@ -4,8 +4,12 @@ import androidx.appstate.transform.transform
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.leekleak.iperf.IPerf3Provider
 import com.leekleak.iperf.IperfNetworkMonitor
 import kotlinx.coroutines.Dispatchers
 
@@ -16,11 +20,31 @@ data class IperfScreenUIState(
 
 class IperfScreenVM(
     private val networkMonitor: IperfNetworkMonitor,
+    private val iPerf3Provider: IPerf3Provider,
 ) : ViewModel() {
     private val showServer = mutableStateOf(false)
 
+    private val backgroundObserver = LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_STOP) stopIfRunning()
+    }
+
+    init {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(backgroundObserver)
+    }
+
     fun setShowServer(show: Boolean) {
+        if (showServer.value == show) return
+        stopIfRunning()
         showServer.value = show
+    }
+
+    private fun stopIfRunning() {
+        if (iPerf3Provider.running.value) iPerf3Provider.stopTest()
+    }
+
+    override fun onCleared() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(backgroundObserver)
+        stopIfRunning()
     }
 
     val uiState: State<IperfScreenUIState> = transform(
