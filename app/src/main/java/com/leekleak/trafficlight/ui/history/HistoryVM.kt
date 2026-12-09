@@ -310,7 +310,7 @@ data class DateParams(val day: LocalDate, val timespan: Timespan = Timespan.Day)
             }
             Timespan.Month -> {
                 val start = day.withDayOfMonth(1)
-                Pair(start, start.plusMonths(1).minusDays(1))
+                Pair(start, start.plusMonths(1))
             }
         }
     }
