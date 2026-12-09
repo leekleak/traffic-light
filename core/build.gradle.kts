@@ -33,7 +33,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
 
     implementation(libs.haze.blur)
-    implementation(libs.haze.blur.materials)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.androidx.compose.ui.tooling)

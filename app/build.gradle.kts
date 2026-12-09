@@ -177,7 +177,6 @@ dependencies {
 
     implementation(libs.haze)
     implementation(libs.haze.blur)
-    implementation(libs.haze.blur.materials)
 
     "playImplementation"(libs.review)
     "playImplementation"(libs.review.ktx)

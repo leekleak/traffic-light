@@ -209,7 +209,7 @@ private fun Modifier.pillGlass(hazeState: HazeState, shape: Shape): Modifier {
 
     return clip(shape).hazeBlur(
         HazeInput.Sources(hazeState),
-        remember( bg) {
+        remember(bg) {
             HazeBlurStyle {
                 backgroundColor(bg)
                 colorEffects(listOf(HazeColorEffect.tint(bg.copy(alpha = 0.8f))))
