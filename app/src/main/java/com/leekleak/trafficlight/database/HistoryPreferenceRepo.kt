@@ -7,9 +7,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.leekleak.core.util.valueOfOrNull
 import com.leekleak.trafficlight.model.AppManager
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
-import com.leekleak.core.util.valueOfOrNull
 import com.leekleak.trafficlight.ui.history.Timespan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -33,7 +33,7 @@ class HistoryPreferenceRepo (
     }.distinctUntilChanged()
     val query2: Flow<UsageQuery> = data.map { prefs ->
         UsageQuery(
-            dataType = prefs[QUERY2_TYPE]?.let { valueOfOrNull<DataType>(it) } ?: DataType.Wifi,
+            dataType = prefs[QUERY2_TYPE]?.let { valueOfOrNull<DataType>(it) } ?: DataType.None,
             dataDirection = prefs[QUERY2_DIRECTION]?.let { valueOfOrNull<DataDirection>(it) } ?: DataDirection.Bidirectional,
             dataUID = prefs[QUERY2_UID]?.let { appManager.getAppForUID(it) } ?: allApp
         )

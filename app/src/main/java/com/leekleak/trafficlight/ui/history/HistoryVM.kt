@@ -51,7 +51,7 @@ const val MAX_MONTHS = 4
 
 private data class HistoryInputs(
     val query1: UsageQuery = UsageQuery(DataType.Mobile),
-    val query2: UsageQuery = UsageQuery(DataType.Wifi),
+    val query2: UsageQuery = UsageQuery(DataType.None),
     val dateParams: DateParams = DateParams(currentHourSlot(), Timespan.Day),
 )
 
@@ -77,7 +77,7 @@ private class BarGeneration(
 data class HistoryUiState(
     val barSource: ScrollableBarSource = StreamingBarSource(List(MAX_DAYS) { ScrollableBarMeta() }) { BarValue() },
     val query1: UsageQuery = UsageQuery(DataType.Mobile),
-    val query2: UsageQuery = UsageQuery(DataType.Wifi),
+    val query2: UsageQuery = UsageQuery(DataType.None),
     val dateParams: DateParams = DateParams(currentHourSlot(), Timespan.Day),
     val filtersChanged: Boolean = false,
     val timespanUsage: TimespanUsage = TimespanUsage(),
@@ -120,7 +120,7 @@ class HistoryVM(
         val refresh by refreshTrigger.collectAsState()
 
         val savedQuery1 by prefs.query1.collectAsState(UsageQuery(DataType.Mobile))
-        val savedQuery2 by prefs.query2.collectAsState(UsageQuery(DataType.Wifi))
+        val savedQuery2 by prefs.query2.collectAsState(UsageQuery(DataType.None))
         val savedTimespan by prefs.timespan.collectAsState(Timespan.Day)
 
         val shizukuPermissionGranted by permissionManager.shizukuPermissionGranted.collectAsState()
