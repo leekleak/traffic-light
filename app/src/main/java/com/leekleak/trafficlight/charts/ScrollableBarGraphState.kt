@@ -35,23 +35,33 @@ internal class ScrollableBarGraphState(
     val barCount: Int,
     val heights: List<Animatable<Float, *>>,
     val stretch: List<Animatable<Float, *>>,
+    initialIndex: Int,
 ) {
     val minOffset: Float get() = (canvasWidth - (barWidth * barCount)).coerceAtMost(0f)
     val selectorGoal = (canvasWidth / 2) - ((canvasWidth / 2) % barWidth)
-    val offset = Animatable(minOffset)
-    var selectorOffset by mutableFloatStateOf(0f)
+    private val initialPosition = positionFor(initialIndex.coerceIn(0, (barCount - 1).coerceAtLeast(0)))
+    val offset = Animatable(initialPosition.first)
+    var selectorOffset by mutableFloatStateOf(initialPosition.second)
         private set
-    val selectorOffsetSnapped = Animatable(0f)
+    val selectorOffsetSnapped = Animatable(snapped(initialPosition.second))
     val barPath1 = Path()
     val barPath2 = Path()
 
-    suspend fun resetSelector() {
-        selectorOffset = canvasWidth - 1f
-        selectorOffsetSnapped.snapTo(selectorOffset - (selectorOffset % barWidth))
+    private fun snapped(rawOffset: Float) = (rawOffset / barWidth).toInt() * barWidth
+
+    private fun positionFor(index: Int): Pair<Float, Float> {
+        val trueOffset = canvasWidth / 2 - index * barWidth - barWidth / 2
+        val offset = trueOffset.coerceIn(minOffset, 0f)
+        val selector = if (offset != trueOffset) {
+            index * barWidth + offset + barWidth / 2
+        } else {
+            selectorGoal
+        }
+        return offset to selector.coerceIn(0f, canvasWidth - 1f)
     }
 
     fun snapSelector(rawOffset: Float) {
-        val target = (rawOffset / barWidth).toInt() * barWidth
+        val target = snapped(rawOffset)
         if (selectorOffsetSnapped.targetValue != target) {
             scope.launch {
                 selectorOffsetSnapped.animateTo(
@@ -115,15 +125,9 @@ internal class ScrollableBarGraphState(
     fun onSelectAt(x: Float) {
         val index = floor((x - offset.value) / barWidth).toInt()
         if (index !in 0 until barCount) return
-        
-        val trueTargetValue = canvasWidth / 2 - index * barWidth - barWidth / 2
-        val adjustedTargetValue = trueTargetValue.coerceIn(minOffset, 0f)
-        val overflow = trueTargetValue - adjustedTargetValue
-        selectorOffset = if (overflow != 0f) {
-            selectorGoal - overflow + barWidth / 2
-        } else {
-            selectorGoal
-        }
+
+        val [adjustedTargetValue, selector] = positionFor(index)
+        selectorOffset = selector
         snapSelector(selectorOffset)
         if (offset.targetValue != adjustedTargetValue) {
             scope.launch {

@@ -32,6 +32,7 @@ import com.leekleak.trafficlight.model.DataUID
 import com.leekleak.trafficlight.model.NetworkUsageManager
 import com.leekleak.trafficlight.model.PermissionManager
 import com.leekleak.trafficlight.model.UsagePeriod
+import com.leekleak.trafficlight.model.indexContaining
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -84,6 +85,7 @@ data class HistoryUiState(
     val shizukuPermissionGranted: Boolean = false,
     val shizukuRunning: Boolean = false,
     val timespanStartDate: LocalDate = LocalDate.now().plusDays(1).minusDays(MAX_DAYS.toLong()),
+    val selectedIndex: Int = MAX_DAYS - 1,
 ) {
     val queries: Pair<UsageQuery, UsageQuery>
         get() = query1 to query2
@@ -180,6 +182,7 @@ class HistoryVM(
             shizukuPermissionGranted = shizukuPermissionGranted,
             shizukuRunning = shizukuRunning,
             timespanStartDate = getDatesForTimespan(dateParams.timespan).first,
+            selectedIndex = bars.periods.indexContaining(dateParams.time),
         )
     }
 

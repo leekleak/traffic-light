@@ -301,6 +301,7 @@ private fun HistoryGraphAndFilters(
                 Timespan.Week -> 56.dp
                 else -> 32.dp
             },
+            initialSelectedIndex = uiState.selectedIndex,
         ) {
             val timespan = uiState.dateParams.timespan
             val start = uiState.timespanStartDate.atStartOfDay()

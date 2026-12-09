@@ -241,6 +241,28 @@ class NetworkUsageManagerTest {
     }
 
     @Test
+    fun `indexContaining finds the period holding a time across timespans`() {
+        val months = networkUsageManager.monthPeriods(LocalDate.of(2023, 9, 1), LocalDate.of(2023, 12, 1))
+        val days = networkUsageManager.dayPeriods(LocalDate.of(2023, 10, 1), LocalDate.of(2023, 12, 1))
+        val hours = networkUsageManager.hourPeriods(
+            startDate = LocalDate.of(2023, 10, 1),
+            endDate = LocalDate.of(2023, 12, 1),
+            until = LocalDateTime.of(2023, 11, 30, 23, 0),
+        )
+
+        val november = LocalDateTime.of(2023, 11, 1, 0, 0)
+        assertEquals(november, hours[hours.indexContaining(november)].start)
+        assertEquals(november, days[days.indexContaining(november)].start)
+
+        val afternoon = LocalDateTime.of(2023, 11, 5, 14, 0)
+        assertEquals(november, months[months.indexContaining(afternoon)].start)
+        assertEquals(LocalDateTime.of(2023, 11, 5, 0, 0), days[days.indexContaining(afternoon)].start)
+
+        assertEquals(0, days.indexContaining(LocalDateTime.of(2023, 9, 15, 0, 0)))
+        assertEquals(hours.lastIndex, hours.indexContaining(LocalDateTime.of(2024, 1, 1, 0, 0)))
+    }
+
+    @Test
     fun `periodUsage queries both series over the period bounds`() = runTest {
         val period = networkUsageManager.weekPeriods(LocalDate.of(2023, 10, 2), LocalDate.of(2023, 10, 3))[0]
         val query1 = UsageQuery(DataType.Mobile)

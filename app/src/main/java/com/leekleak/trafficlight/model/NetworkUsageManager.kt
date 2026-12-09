@@ -61,6 +61,9 @@ data class UsagePeriod(
     val meta: ScrollableBarMeta,
 )
 
+fun List<UsagePeriod>.indexContaining(time: LocalDateTime): Int =
+    indexOfLast { it.start <= time }.coerceAtLeast(0)
+
 class NetworkUsageManager(
     private var networkStatsManager: NetworkStatsManager,
     private val appManager: AppManager,

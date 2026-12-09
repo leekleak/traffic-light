@@ -53,12 +53,14 @@ private val MinBarWidth = 32.dp
 fun ScrollableBarGraph(
     source: ScrollableBarSource,
     minBarWidth: Dp = MinBarWidth,
+    initialSelectedIndex: Int = source.count - 1,
     onSelect: (i: Int) -> Unit,
 ) {
     BoxWithConstraints {
         ScrollableBarGraphContent(
             source = source,
             minBarWidth = minBarWidth,
+            initialSelectedIndex = initialSelectedIndex,
             onSelect = onSelect,
             availableWidth = maxWidth,
         )
@@ -70,6 +72,7 @@ fun ScrollableBarGraph(
 private fun ScrollableBarGraphContent(
     source: ScrollableBarSource,
     minBarWidth: Dp,
+    initialSelectedIndex: Int,
     onSelect: (i: Int) -> Unit,
     availableWidth: Dp,
 ) {
@@ -130,7 +133,7 @@ private fun ScrollableBarGraphContent(
 
     val barHeights = remember(count) { List(count) { Animatable(0f) } }
     val barAnimation = remember(count) { List(count) { Animatable(0f) } }
-    val state = remember(canvasWidth, barWidth, count) {
+    val state = remember(source, canvasWidth, barWidth, count) {
         ScrollableBarGraphState(
             scope = scope,
             canvasWidth = canvasWidth,
@@ -138,10 +141,11 @@ private fun ScrollableBarGraphContent(
             barCount = count,
             heights = barHeights,
             stretch = barAnimation,
+            initialIndex = initialSelectedIndex,
         )
     }
 
-    val visibleRange by remember(count, barWidth, canvasWidth, cullingError) {
+    val visibleRange by remember(state, cullingError) {
         derivedStateOf {
             val first = ceil((-cullingError - state.offset.value - barWidth) / barWidth)
                 .toInt().coerceAtLeast(0)
@@ -193,7 +197,6 @@ private fun ScrollableBarGraphContent(
     }
 
     LaunchedEffect(state) {
-        state.resetSelector()
         var previousRange = IntRange.EMPTY
         snapshotFlow { visibleRange }.collect { range ->
             for (i in range) {
