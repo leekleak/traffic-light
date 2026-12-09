@@ -45,12 +45,12 @@ class ShizukuHelper(
         }
     }
 
-    fun getSubscriptionInfos(): List<SubscriptionInfo> {
+    fun getSubscriptionInfos(): List<SubscriptionInfo>? {
         try {
-            return binderMine?.subscriptionInfos ?: emptyList()
+            return binderMine?.subscriptionInfos
         } catch (e: Exception) {
             Timber.w(e)
-            return emptyList()
+            return null
         }
     }
 

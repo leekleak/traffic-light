@@ -22,13 +22,13 @@ class ShizukuServicesProviderImpl(
         scope.launch { updateSimData() }
     }
 
-    private fun getSubscriptionInfos(): List<SubscriptionInfo> = shizukuHelper.getSubscriptionInfos()
+    private fun getSubscriptionInfos(): List<SubscriptionInfo>? = shizukuHelper.getSubscriptionInfos()
 
     private fun getSubscriberID(subscriptionId: Int): String? = shizukuHelper.getSubscriberID(subscriptionId)
 
     override suspend fun updateSimData() {
         if (shizukuRunning() && shizukuPermission() == PERMISSION_GRANTED) {
-            val infos = getSubscriptionInfos().sortedBy { it.simSlotIndex }
+            val infos = getSubscriptionInfos()?.sortedBy { it.simSlotIndex } ?: return
             val activeSubscriberIDs = infos.map { getSubscriberID(it.subscriptionId) }
             val plans = dataPlanManager.getPlans().map { plan ->
                 plan.copy(simIndex = activeSubscriberIDs.indexOf(plan.decryptedID))
