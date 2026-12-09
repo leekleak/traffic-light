@@ -63,7 +63,6 @@ val navigationModule = module {
             uiState = uiState,
             refresh = viewModel::refresh,
             updateDateQuery = viewModel::updateDateQuery,
-            updateHourQuery = viewModel::updateHourQuery,
             updateQuery = viewModel::updateQuery,
             updateQueryUID = viewModel::updateQueryUID,
             updateQueries = viewModel::updateQueries,

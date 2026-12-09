@@ -2,11 +2,13 @@ package com.leekleak.trafficlight.model
 
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
+import android.content.Context
+import android.text.format.DateFormat
 import com.leekleak.core.util.fromTimestamp
 import com.leekleak.core.util.getName
+import com.leekleak.core.util.toLocaleHourOnlyString
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.charts.model.BarValue
-import com.leekleak.trafficlight.charts.model.ScrollableBarData
 import com.leekleak.trafficlight.charts.model.ScrollableBarMeta
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
@@ -16,24 +18,21 @@ import com.leekleak.trafficlight.database.DataDirection.Upload
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.DirectionSplit
-import com.leekleak.trafficlight.database.HourUsage
 import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
 import com.leekleak.trafficlight.model.AppManager.Companion.otherUsersApp
 import com.leekleak.trafficlight.model.AppManager.Companion.specialUIDs
 import com.leekleak.trafficlight.model.AppManager.Companion.unknownApp
-import com.leekleak.trafficlight.ui.history.DateParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
@@ -57,14 +56,15 @@ data class UsageData(
 }
 
 data class UsagePeriod(
-    val start: LocalDate,
-    val end: LocalDate,
+    val start: LocalDateTime,
+    val end: LocalDateTime,
     val meta: ScrollableBarMeta,
 )
 
 class NetworkUsageManager(
     private var networkStatsManager: NetworkStatsManager,
     private val appManager: AppManager,
+    private val context: Context,
 ) {
     suspend fun totalDayUsage(
         query: UsageQuery,
@@ -72,9 +72,15 @@ class NetworkUsageManager(
         subscriberId: String? = null,
         endDate: LocalDate = startDate.plusDays(1),
         excludedApps: Set<Int> = emptySet(),
+    ): Long = totalUsage(query, startDate.toTimestamp(), endDate.toTimestamp(), subscriberId, excludedApps)
+
+    suspend fun totalUsage(
+        query: UsageQuery,
+        startStamp: Long,
+        endStamp: Long,
+        subscriberId: String? = null,
+        excludedApps: Set<Int> = emptySet(),
     ): Long {
-        val startStamp = startDate.toTimestamp()
-        val endStamp = endDate.toTimestamp()
         return getNetworkDataForType(startStamp, endStamp, subscriberId, query.dataType).sumOf { usage ->
             val uid = usage.uid
             when {
@@ -240,72 +246,15 @@ class NetworkUsageManager(
         )
     }
 
-    suspend fun getAllHourUsage(
-        dateParams: DateParams,
-        query1: UsageQuery,
-        query2: UsageQuery
-    ): List<HourUsage> {
-        val [startDate, endDate] = dateParams.getStartEndDates()
-        val startTime = startDate.atStartOfDay().toTimestamp()
-        val endTime = endDate.atStartOfDay().toTimestamp()
-
-        val usage1 = getNetworkDataForTypeHourly(startTime, endTime, null, query1.dataType, query1.dataUID.uidQuery)
-        val usage2 = getNetworkDataForTypeHourly(startTime, endTime, null, query2.dataType, query2.dataUID.uidQuery)
-        val map1 = mutableMapOf<Int, UsageData>()
-        val map2 = mutableMapOf<Int, UsageData>()
-
-        for ([usageList, query, map] in listOf(
-            Triple(usage1, query1, map1),
-            Triple(usage2, query2, map2),
-        )) {
-            usageList.forEach { usage ->
-                map.merge(usage.start.hour, usage) { old, new ->
-                    old.copy(
-                        upload = old.upload + new.upload,
-                        download = old.download + new.download,
-                        start = minOf(old.start, new.start),
-                        end = maxOf(old.end, new.end)
-                    )
-                }
-            }
-        }
-
-        return (map1.keys + map2.keys).sorted().map { hour ->
-            val data1 = map1[hour]
-            val data2 = map2[hour]
-            HourUsage(
-                start = listOfNotNull(data1, data2).minOf { it.start },
-                end = listOfNotNull(data1, data2).maxOf { it.end },
-                usage = DayUsage(
-                    date = dateParams.day,
-                    usage1 = data1?.forDirection(query1.dataDirection) ?: 0L,
-                    usage2 = data2?.forDirection(query2.dataDirection) ?: 0L
-                ),
-            )
-        }
-    }
-
-    fun daysUsage(
+    suspend fun daysUsage(
         startDate: LocalDate,
         endDate: LocalDate,
         usageQuery1: UsageQuery?,
         usageQuery2: UsageQuery? = null
-    ): Flow<List<ScrollableBarData>> = flow {
-        val periods = dayPeriods(startDate, endDate)
-        val values = coroutineScope {
-            periods.map { async { periodUsage(it, usageQuery1, usageQuery2) } }.awaitAll()
-        }
-        emit(
-            periods.zip(values) { period, value ->
-                ScrollableBarData(
-                    label = period.meta.label,
-                    highlight = period.meta.highlight,
-                    monthLabel = period.meta.monthLabel,
-                    y1 = value.y1,
-                    y2 = value.y2,
-                )
-            }
-        )
+    ): List<BarValue> = coroutineScope {
+        dayPeriods(startDate, endDate)
+            .map { async { periodUsage(it, usageQuery1, usageQuery2) } }
+            .awaitAll()
     }
 
     fun dayPeriods(startDate: LocalDate, endDate: LocalDate): List<UsagePeriod> {
@@ -313,8 +262,8 @@ class NetworkUsageManager(
         return (startDate.toEpochDay() until endDate.toEpochDay()).mapIndexed { i, epochDay ->
             val day = LocalDate.ofEpochDay(epochDay)
             UsagePeriod(
-                start = day,
-                end = day.plusDays(1),
+                start = day.atStartOfDay(),
+                end = day.plusDays(1).atStartOfDay(),
                 meta = ScrollableBarMeta(
                     label = day.dayOfMonth.toString(),
                     highlight = day.dayOfWeek == firstDayOfWeek,
@@ -328,6 +277,41 @@ class NetworkUsageManager(
         }
     }
 
+    fun hourPeriods(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        until: LocalDateTime,
+    ): List<UsagePeriod> {
+
+        // Technically it's bad to not react to locale changes and pass them from Compose,
+        // but that's a lot of boilerplate for an edge case that's highly unlikely outside of testing
+        val is24HourFormat = DateFormat.is24HourFormat(context)
+
+        val locale = Locale.getDefault()
+        val dayFormatter = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
+        return (startDate.toEpochDay() until endDate.toEpochDay())
+            .flatMap { epochDay ->
+                val day = LocalDate.ofEpochDay(epochDay)
+                (0 until 24 step 2).map { hour -> day.atTime(hour, 0) }
+            }
+            .filter { it <= until }
+            .mapIndexed { i, start ->
+                UsagePeriod(
+                    start = start,
+                    end = start.plusHours(2),
+                    meta = ScrollableBarMeta(
+                        label = start.toLocalTime().toLocaleHourOnlyString(is24HourFormat),
+                        highlight = start.hour == 0,
+                        monthLabel = if (start.hour == 0 || i == 0) {
+                            start.format(dayFormatter)
+                        } else {
+                            null
+                        },
+                    ),
+                )
+            }
+    }
+
     fun weekPeriods(startDate: LocalDate, endDate: LocalDate): List<UsagePeriod> {
         val weekFields = WeekFields.of(Locale.getDefault())
         val weekStarts = mutableListOf<LocalDate>()
@@ -339,8 +323,8 @@ class NetworkUsageManager(
 
         return weekStarts.mapIndexed { i, weekStart ->
             UsagePeriod(
-                start = weekStart,
-                end = weekStart.plusDays(7),
+                start = weekStart.atStartOfDay(),
+                end = weekStart.plusDays(7).atStartOfDay(),
                 meta = ScrollableBarMeta(
                     label = weekStart[weekFields.weekOfWeekBasedYear()].toString(),
                     monthLabel = if (i == 0 || weekStart.month != weekStarts[i - 1].month) {
@@ -363,8 +347,8 @@ class NetworkUsageManager(
 
         return monthStarts.mapIndexed { i, monthStart ->
             UsagePeriod(
-                start = monthStart,
-                end = monthStart.plusMonths(1),
+                start = monthStart.atStartOfDay(),
+                end = monthStart.plusMonths(1).atStartOfDay(),
                 meta = ScrollableBarMeta(
                     label = monthStart.month.getName(TextStyle.FULL_STANDALONE),
                     monthLabel = if (i == 0 || monthStart.year != monthStarts[i - 1].year) {
@@ -382,11 +366,13 @@ class NetworkUsageManager(
         usageQuery1: UsageQuery?,
         usageQuery2: UsageQuery?,
     ): BarValue = coroutineScope {
+        val startStamp = period.start.toTimestamp()
+        val endStamp = period.end.toTimestamp()
         val usage1 = async(Dispatchers.IO) {
-            usageQuery1?.let { totalDayUsage(it, period.start, endDate = period.end) } ?: 0L
+            usageQuery1?.let { totalUsage(it, startStamp, endStamp) } ?: 0L
         }
         val usage2 = async(Dispatchers.IO) {
-            usageQuery2?.let { totalDayUsage(it, period.start, endDate = period.end) } ?: 0L
+            usageQuery2?.let { totalUsage(it, startStamp, endStamp) } ?: 0L
         }
         BarValue(y1 = usage1.await(), y2 = usage2.await())
     }

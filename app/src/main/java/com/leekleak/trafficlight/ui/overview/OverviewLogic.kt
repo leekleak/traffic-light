@@ -8,7 +8,6 @@ import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.NetworkUsageManager
 import com.leekleak.trafficlight.model.UsageData
-import kotlinx.coroutines.flow.last
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.WeekFields
@@ -76,7 +75,6 @@ class OverviewLogic(val networkUsageManager: NetworkUsageManager) {
         val elapsedEnd = minOf(LocalDate.now().plusDays(1), end)
 
         val elapsed = networkUsageManager.daysUsage(start, elapsedEnd, query)
-            .last()
             .mapIndexed { i, bar ->
                 GraphPoint((bar.y1 + bar.y2).toFloat(), start.plusDays(i.toLong()).atStartOfDay())
             }

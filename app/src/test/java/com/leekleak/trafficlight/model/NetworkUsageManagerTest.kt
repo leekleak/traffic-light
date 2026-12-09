@@ -2,11 +2,10 @@ package com.leekleak.trafficlight.model
 
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
-import app.cash.turbine.test
+import android.provider.Settings
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.UsageQuery
-import com.leekleak.trafficlight.ui.history.DateParams
 import com.leekleak.core.util.toTimestamp
 import io.mockk.every
 import io.mockk.mockk
@@ -18,8 +17,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Collections
 import java.util.Locale
 import java.util.TimeZone
@@ -37,7 +38,7 @@ class NetworkUsageManagerTest {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         networkStatsManager = mockk(relaxed = true)
         appManager = mockk(relaxed = true)
-        networkUsageManager = NetworkUsageManager(networkStatsManager, appManager)
+        networkUsageManager = NetworkUsageManager(networkStatsManager, appManager, RuntimeEnvironment.getApplication())
     }
 
     @Test
@@ -130,7 +131,7 @@ class NetworkUsageManagerTest {
     }
 
     @Test
-    fun `daysUsage flow emits correct data points`() = runTest {
+    fun `daysUsage returns one value per day`() = runTest {
         val startDate = LocalDate.of(2023, 10, 1)
         val endDate = LocalDate.of(2023, 10, 2)
         val query1 = UsageQuery(DataType.Mobile)
@@ -147,12 +148,9 @@ class NetworkUsageManagerTest {
             true
         }
 
-        networkUsageManager.daysUsage(startDate, endDate, query1).test {
-            val updated = awaitItem()
-            assertEquals(1000L, updated[0].y1)
-            
-            awaitComplete()
-        }
+        val result = networkUsageManager.daysUsage(startDate, endDate, query1)
+        assertEquals(1, result.size)
+        assertEquals(1000L, result[0].y1)
     }
 
     @Test
@@ -163,8 +161,8 @@ class NetworkUsageManagerTest {
             val periods = networkUsageManager.dayPeriods(LocalDate.of(2023, 9, 29), LocalDate.of(2023, 10, 3))
 
             assertEquals(4, periods.size)
-            assertEquals(LocalDate.of(2023, 9, 29), periods[0].start)
-            assertEquals(LocalDate.of(2023, 9, 30), periods[0].end)
+            assertEquals(LocalDate.of(2023, 9, 29).atStartOfDay(), periods[0].start)
+            assertEquals(LocalDate.of(2023, 9, 30).atStartOfDay(), periods[0].end)
             assertEquals("29", periods[0].meta.label)
             assertEquals("September", periods[0].meta.monthLabel)
             assertNull(periods[1].meta.monthLabel)
@@ -178,6 +176,35 @@ class NetworkUsageManagerTest {
     }
 
     @Test
+    fun `hourPeriods emits continuous two hour slots labelled by day`() {
+        val defaultLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
+        try {
+            val periods = networkUsageManager.hourPeriods(
+                startDate = LocalDate.of(2023, 9, 30),
+                endDate = LocalDate.of(2023, 10, 2),
+                until = LocalDateTime.of(2023, 10, 1, 5, 30),
+            )
+
+            assertEquals(15, periods.size)
+            assertEquals(LocalDateTime.of(2023, 9, 30, 0, 0), periods[0].start)
+            assertEquals(LocalDateTime.of(2023, 9, 30, 2, 0), periods[0].end)
+            assertEquals("00", periods[0].meta.label)
+            assertEquals("Sep 30", periods[0].meta.monthLabel)
+            assertEquals(true, periods[0].meta.highlight)
+            assertEquals("02", periods[1].meta.label)
+            assertNull(periods[1].meta.monthLabel)
+            assertEquals(false, periods[1].meta.highlight)
+            assertEquals(LocalDateTime.of(2023, 10, 1, 0, 0), periods[12].start)
+            assertEquals("Oct 1", periods[12].meta.monthLabel)
+            assertEquals(LocalDateTime.of(2023, 10, 1, 4, 0), periods.last().start)
+        } finally {
+            Locale.setDefault(defaultLocale)
+        }
+    }
+
+    @Test
     fun `weekPeriods emits one aligned period per week`() {
         val defaultLocale = Locale.getDefault()
         Locale.setDefault(Locale.US)
@@ -185,8 +212,8 @@ class NetworkUsageManagerTest {
             val periods = networkUsageManager.weekPeriods(LocalDate.of(2023, 10, 2), LocalDate.of(2023, 10, 23))
 
             assertEquals(4, periods.size)
-            assertEquals(LocalDate.of(2023, 10, 1), periods[0].start)
-            assertEquals(LocalDate.of(2023, 10, 8), periods[0].end)
+            assertEquals(LocalDate.of(2023, 10, 1).atStartOfDay(), periods[0].start)
+            assertEquals(LocalDate.of(2023, 10, 8).atStartOfDay(), periods[0].end)
             assertEquals("40", periods[0].meta.label)
             assertEquals("October", periods[0].meta.monthLabel)
             assertNull(periods[1].meta.monthLabel)
@@ -203,8 +230,8 @@ class NetworkUsageManagerTest {
             val periods = networkUsageManager.monthPeriods(LocalDate.of(2023, 9, 15), LocalDate.of(2023, 12, 1))
 
             assertEquals(3, periods.size)
-            assertEquals(LocalDate.of(2023, 9, 1), periods[0].start)
-            assertEquals(LocalDate.of(2023, 10, 1), periods[0].end)
+            assertEquals(LocalDate.of(2023, 9, 1).atStartOfDay(), periods[0].start)
+            assertEquals(LocalDate.of(2023, 10, 1).atStartOfDay(), periods[0].end)
             assertEquals("September", periods[0].meta.label)
             assertEquals("2023", periods[0].meta.monthLabel)
             assertNull(periods[1].meta.monthLabel)
@@ -252,99 +279,6 @@ class NetworkUsageManagerTest {
 
         assertEquals(0L, value.y1)
         assertEquals(0L, value.y2)
-    }
-
-    @Test
-    fun `getAllHourUsage groups usage by bucket start hour`() = runTest {
-        val dateParams = mockk<DateParams>()
-        val start = LocalDate.of(2023, 10, 1)
-        val end = start.plusDays(1)
-        every { dateParams.getStartEndDates() } returns Pair(start, end)
-        every { dateParams.day } returns start
-
-        val query1 = UsageQuery(DataType.Mobile)
-        val query2 = UsageQuery(DataType.Wifi)
-
-        val startTime = start.atStartOfDay().toTimestamp()
-
-        // Mobile (queryIndex 0)
-        every { networkStatsManager.querySummaryForDevice(0, any(), any(), any()) } answers {
-            val s = it.invocation.args[2] as Long
-            val e = it.invocation.args[3] as Long
-            val bucket = NetworkStats.Bucket()
-            if (s == startTime) {
-                setBucketFields(bucket, uid = -1, txBytes = 1000L, rxBytes = 1000L, startTime = s, endTime = e)
-            } else {
-                setBucketFields(bucket, uid = -1, txBytes = 0, rxBytes = 0, startTime = s, endTime = e)
-            }
-            bucket
-        }
-
-        // Wifi (queryIndex 1)
-        every { networkStatsManager.querySummaryForDevice(1, any(), any(), any()) } answers {
-            val s = it.invocation.args[2] as Long
-            val e = it.invocation.args[3] as Long
-            val bucket = NetworkStats.Bucket()
-            setBucketFields(bucket, uid = -1, txBytes = 0, rxBytes = 0, startTime = s, endTime = e)
-            bucket
-        }
-
-        val result = networkUsageManager.getAllHourUsage(dateParams, query1, query2)
-
-        assertEquals(12, result.size)
-        // Bar for hour 00 carries the 2000 bytes from the 00:00-02:00 bucket
-        assertEquals(2000L, result[0].usage.usage1)
-        assertEquals(start.atTime(0, 0), result[0].start)
-        assertEquals(start.atTime(2, 0), result[0].end)
-    }
-
-    @Test
-    fun `getAllHourUsage creates bar at bucket's actual start hour`() = runTest {
-        val dateParams = mockk<DateParams>()
-        val start = LocalDate.of(2023, 10, 1)
-        val end = start.plusDays(1)
-        every { dateParams.getStartEndDates() } returns Pair(start, end)
-        every { dateParams.day } returns start
-        
-        val query1 = UsageQuery(DataType.Mobile)
-        val query2 = UsageQuery(DataType.Wifi)
-        
-        val dayStartTime = start.toTimestamp()
-        val hours2 = 1000 * 60 * 60 * 2L
-        
-        // Bucket: 01:15 to 02:15 (Duration: 1 hour)
-        val bucketStart = dayStartTime + (1 * 3600 + 15 * 60) * 1000L
-        val bucketEnd = dayStartTime + (2 * 3600 + 15 * 60) * 1000L
-        
-        every { networkStatsManager.querySummaryForDevice(0, any(), any(), any()) } answers {
-            val s = it.invocation.args[2] as Long
-            val bucket = NetworkStats.Bucket()
-            if (s == dayStartTime) {
-                setBucketFields(bucket, uid = -1, txBytes = 500L, rxBytes = 500L, 
-                    startTime = bucketStart, endTime = bucketEnd)
-            } else {
-                setBucketFields(bucket, uid = -1, txBytes = 0, rxBytes = 0, startTime = s, endTime = s + hours2)
-            }
-            bucket
-        }
-
-        every { networkStatsManager.querySummaryForDevice(1, any(), any(), any()) } answers {
-            val s = it.invocation.args[2] as Long
-            val bucket = NetworkStats.Bucket()
-            setBucketFields(bucket, uid = -1, txBytes = 0, rxBytes = 0, startTime = s, endTime = s + hours2)
-            bucket
-        }
-
-        val result = networkUsageManager.getAllHourUsage(dateParams, query1, query2)
-        
-        /**
-         * The bucket (01:15 to 02:15) starts during hour 01, so the bar for
-         * hour 01 carries its full 1000 bytes with the bucket's real bounds.
-         */
-        assertEquals(start.atTime(1, 15), result[1].start)
-        assertEquals(start.atTime(2, 15), result[1].end)
-        assertEquals(1000L, result[1].usage.usage1)
-        assertEquals(0L, result[0].usage.usage1)
     }
 
     /**

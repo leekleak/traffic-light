@@ -95,19 +95,18 @@ import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.getName
-import com.leekleak.core.util.rememberIs24HourFormat
 import com.leekleak.core.util.toLocaleHourOnlyString
 import com.leekleak.trafficlight.charts.LineGraph
 import com.leekleak.trafficlight.charts.ScrollableBarGraph
-import com.leekleak.trafficlight.charts.model.ScrollableBarData
-import com.leekleak.trafficlight.charts.model.StaticBarSource
+import com.leekleak.trafficlight.charts.StreamingBarSource
+import com.leekleak.trafficlight.charts.model.BarValue
+import com.leekleak.trafficlight.charts.model.ScrollableBarMeta
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.DirectionSplit
 import com.leekleak.trafficlight.database.DropdownItem
-import com.leekleak.trafficlight.database.HourUsage
 import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
@@ -123,6 +122,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -135,8 +135,7 @@ val imageWidth = 32.dp
 fun History(
     uiState: HistoryUiState,
     refresh: () -> Unit,
-    updateDateQuery: (day: LocalDate, timespan: Timespan) -> Unit,
-    updateHourQuery: (Int) -> Unit,
+    updateDateQuery: (time: LocalDateTime, timespan: Timespan) -> Unit,
     updateQuery: (Int, UsageQuery) -> Unit,
     updateQueryUID: (Int, Int) -> Unit,
     updateQueries: (UsageQuery, UsageQuery) -> Unit,
@@ -227,7 +226,6 @@ fun History(
                     HistoryGraphAndFilters(
                         uiState = uiState,
                         updateDateQuery = updateDateQuery,
-                        updateHourQuery = updateHourQuery,
                     )
                     HistoryOverviewCard(uiState)
                 }
@@ -267,7 +265,6 @@ fun History(
                         HistoryGraphAndFilters(
                             uiState = uiState,
                             updateDateQuery = updateDateQuery,
-                            updateHourQuery = updateHourQuery,
                         )
                         HistoryOverviewCard(uiState)
                     }
@@ -291,52 +288,29 @@ fun History(
 @Composable
 private fun HistoryGraphAndFilters(
     uiState: HistoryUiState,
-    updateDateQuery: (day: LocalDate, timespan: Timespan) -> Unit,
-    updateHourQuery: (Int) -> Unit,
+    updateDateQuery: (time: LocalDateTime, timespan: Timespan) -> Unit,
 ) {
-    val is24HourFormat by rememberIs24HourFormat()
-    val hourGraphSource = remember(uiState.hourList, is24HourFormat) {
-        StaticBarSource(
-            data = uiState.hourList.map { hour ->
-                ScrollableBarData(
-                    y1 = hour.usage.usage1,
-                    y2 = hour.usage.usage2,
-                    label = hour.start.toLocalTime().toLocaleHourOnlyString(is24HourFormat),
-                )
-            }
-        )
-    }
-    val hourView = uiState.dateParams.timespan == Timespan.Hour
-
     Column(
         modifier = Modifier.padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ScrollableBarGraph(
-            source = if (hourView) hourGraphSource else uiState.barSource,
+            source = uiState.barSource,
             minBarWidth = when (uiState.dateParams.timespan) {
                 Timespan.Month -> 104.dp
                 Timespan.Week -> 56.dp
                 else -> 32.dp
             },
         ) {
-            when (uiState.dateParams.timespan) {
-                Timespan.Hour -> uiState.hourList.getOrNull(it)?.let { hour ->
-                    updateHourQuery(hour.start.hour)
-                }
-                Timespan.Day -> updateDateQuery(
-                    uiState.timespanStartDate.plusDays(it.toLong()),
-                    Timespan.Day,
-                )
-                Timespan.Week -> updateDateQuery(
-                    uiState.timespanStartDate.plusWeeks(it.toLong()),
-                    Timespan.Week,
-                )
-                Timespan.Month -> updateDateQuery(
-                    uiState.timespanStartDate.plusMonths(it.toLong()),
-                    Timespan.Month,
-                )
+            val timespan = uiState.dateParams.timespan
+            val start = uiState.timespanStartDate.atStartOfDay()
+            val time = when (timespan) {
+                Timespan.Hour -> start.plusHours(2L * it)
+                Timespan.Day -> start.plusDays(it.toLong())
+                Timespan.Week -> start.plusWeeks(it.toLong())
+                Timespan.Month -> start.plusMonths(it.toLong())
             }
+            updateDateQuery(time, timespan)
         }
     }
 }
@@ -523,7 +497,7 @@ private fun LegendIcons(
 @Composable
 fun HistoryFilter(
     uiState: HistoryUiState,
-    updateDateQuery: (day: LocalDate, timespan: Timespan) -> Unit,
+    updateDateQuery: (time: LocalDateTime, timespan: Timespan) -> Unit,
     updateQuery: (Int, UsageQuery) -> Unit,
     updateQueryUID: (Int, Int) -> Unit,
     persistFilters: () -> Unit,
@@ -577,7 +551,7 @@ fun HistoryFilter(
                 )
                 TimespanSelector(
                     selectedTimespan = uiState.dateParams.timespan,
-                    onSelectTimespan = { updateDateQuery(uiState.dateParams.day, it) },
+                    onSelectTimespan = { updateDateQuery(uiState.dateParams.time, it) },
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
             }
@@ -899,12 +873,17 @@ fun LineGraphHeader(usageQueries: Pair<UsageQuery, UsageQuery>) {
     }
 }
 
+private fun sampleBarSource(bars: List<Pair<ScrollableBarMeta, BarValue>>) = StreamingBarSource(
+    metas = bars.map { it.first },
+    placeholders = bars.withIndex().associate { [i, bar] -> i to bar.second },
+) { BarValue() }
+
 private fun sampleHistoryUiState(): HistoryUiState {
     val today = LocalDate.now()
     val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
     val usage = (0 until MAX_DAYS).map { index ->
         val day = today.minusDays((MAX_DAYS - 1 - index).toLong())
-        ScrollableBarData(
+        ScrollableBarMeta(
             label = day.dayOfMonth.toString(),
             highlight = day.dayOfWeek == firstDayOfWeek,
             monthLabel = if (day.dayOfMonth == 1) {
@@ -912,12 +891,13 @@ private fun sampleHistoryUiState(): HistoryUiState {
             } else {
                 null
             },
+        ) to BarValue(
             y1 = 1_200_000_000L * ((index * 7) % 9 + 1),
             y2 = 800_000_000L * ((index * 3) % 5 + 1),
         )
     }
     return HistoryUiState(
-        barSource = StaticBarSource(usage),
+        barSource = sampleBarSource(usage),
         timespanUsage = TimespanUsage(
             totalUsage = AppUsage(allApp, DayUsage(usage1 = 6_400_000_000L, usage2 = 4_200_000_000L)),
             appUsages = listOf(
@@ -932,23 +912,21 @@ private fun sampleHistoryUiState(): HistoryUiState {
 }
 
 private fun sampleHourUiState(): HistoryUiState {
-    val today = LocalDate.now()
-    val hourList = (0 until 24 step 2).map { hour ->
-        val start = today.atTime(hour, 0)
-        HourUsage(
-            start = start,
-            end = start.plusHours(2),
-            usage = DayUsage(
-                date = today,
-                usage1 = 300_000_000L * ((hour * 5) % 7 + 1),
-                usage2 = 150_000_000L * ((hour * 3) % 4 + 1),
-            ),
+    val start = LocalDate.now().minusDays(2).atStartOfDay()
+    val usage = (0 until 36).map { index ->
+        val slot = start.plusHours(2L * index)
+        ScrollableBarMeta(
+            label = slot.toLocalTime().toLocaleHourOnlyString(true),
+            highlight = slot.hour == 0,
+            monthLabel = if (slot.hour == 0) slot.dayOfMonth.toString() else null,
+        ) to BarValue(
+            y1 = 300_000_000L * ((index * 5) % 7 + 1),
+            y2 = 150_000_000L * ((index * 3) % 4 + 1),
         )
     }
     return sampleHistoryUiState().copy(
-        dateParams = DateParams(LocalDate.now(), Timespan.Hour),
-        selectedHour = 22,
-        hourList = hourList,
+        barSource = sampleBarSource(usage),
+        dateParams = DateParams(start.plusHours(70), Timespan.Hour),
     )
 }
 
@@ -960,7 +938,6 @@ private fun HistoryPreview() {
             uiState = sampleHistoryUiState(),
             refresh = {},
             updateDateQuery = { _, _ -> },
-            updateHourQuery = {},
             updateQuery = { _, _ -> },
             updateQueryUID = { _, _ -> },
             updateQueries = { _, _ -> },
@@ -979,7 +956,6 @@ private fun HistoryHourPreview() {
             uiState = sampleHourUiState(),
             refresh = {},
             updateDateQuery = { _, _ -> },
-            updateHourQuery = {},
             updateQuery = { _, _ -> },
             updateQueryUID = { _, _ -> },
             updateQueries = { _, _ -> },
@@ -1000,7 +976,6 @@ private fun HistoryDirectionalPreview() {
             ),
             refresh = {},
             updateDateQuery = { _, _ -> },
-            updateHourQuery = {},
             updateQuery = { _, _ -> },
             updateQueryUID = { _, _ -> },
             updateQueries = { _, _ -> },

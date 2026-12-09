@@ -30,7 +30,6 @@ junit = "4.13.2"
 testCore = "1.7.0"
 mockk = "1.14.13"
 kotlinxCoroutinesTest = "1.11.0"
-turbine = "1.2.1"
 robolectric = "4.18.1"
 aboutLibraries = "15.3.0"
 benchmark = "1.5.0"
@@ -117,7 +116,6 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "testCore" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
-turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
