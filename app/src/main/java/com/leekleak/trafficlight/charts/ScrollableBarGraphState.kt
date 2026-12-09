@@ -115,8 +115,8 @@ internal class ScrollableBarGraphState(
     fun onSelectAt(x: Float) {
         val index = floor((x - offset.value) / barWidth).toInt()
         if (index !in 0 until barCount) return
-
-        val trueTargetValue = offset.targetValue + (canvasWidth / 2 - index * barWidth - barWidth / 2)
+        
+        val trueTargetValue = canvasWidth / 2 - index * barWidth - barWidth / 2
         val adjustedTargetValue = trueTargetValue.coerceIn(minOffset, 0f)
         val overflow = trueTargetValue - adjustedTargetValue
         selectorOffset = if (overflow != 0f) {
