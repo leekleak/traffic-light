@@ -52,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTooltipState
@@ -91,6 +90,7 @@ import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.SearchField
 import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
+import com.leekleak.core.ui.navigation.isWidescreenWindow
 import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
@@ -207,9 +207,7 @@ fun History(
             end = 16.dp,
             bottom = paddingValues.calculateBottomPadding()
         )
-        val isWidescreen = currentWindowAdaptiveInfoV2()
-            .windowSizeClass
-            .isWidthAtLeastBreakpoint(600)
+        val isWidescreen = isWidescreenWindow()
         val listState = rememberLazyListState()
 
         if (isWidescreen) {

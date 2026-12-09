@@ -36,7 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalFloatingToolbar
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +65,7 @@ import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.Navigator
 import com.leekleak.core.ui.navigation.SIDE_NAVBAR_PADDING
 import com.leekleak.core.ui.navigation.SIDE_NAVBAR_WIDTH
+import com.leekleak.core.ui.navigation.isWidescreenWindow
 import com.leekleak.core.ui.theme.LocalBlurEnabled
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -76,8 +76,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
-
-private const val WIDESCREEN_BREAKPOINT = 600
 
 private val PillOutlineWidth = 1.5.dp
 
@@ -93,9 +91,7 @@ fun NavigationManager(navigator: Navigator) {
         showBottomBar = currentEntry.isMainScreen()
     }
 
-    val isWidescreen = currentWindowAdaptiveInfoV2()
-        .windowSizeClass
-        .isWidthAtLeastBreakpoint(WIDESCREEN_BREAKPOINT)
+    val isWidescreen = isWidescreenWindow()
 
     val navigationBarHaze = rememberHazeState()
 

@@ -32,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +62,7 @@ import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.Navigator
+import com.leekleak.core.ui.navigation.isWidescreenWindow
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
@@ -87,8 +87,7 @@ fun Overview(
     setRange: (OverviewRange) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
-    val isWidescreen = windowSizeClass.isWidthAtLeastBreakpoint(600)
+    val isWidescreen = isWidescreenWindow()
 
     LifecycleResumeEffect(Unit) {
         refresh()

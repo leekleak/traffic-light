@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -67,6 +66,7 @@ import com.leekleak.core.ui.components.MiniCardState
 import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.components.TrendCard
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
+import com.leekleak.core.ui.navigation.isWidescreenWindow
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.util.DataSize
 import com.leekleak.trafficlight.charts.ActivityDay
@@ -101,9 +101,7 @@ fun DataPlans(
         selectDataPlan(plan)
     }
 
-    val isWidescreen = currentWindowAdaptiveInfoV2()
-        .windowSizeClass
-        .isWidthAtLeastBreakpoint(600)
+    val isWidescreen = isWidescreenWindow()
 
     HazeScaffold(
         title = stringResource(R.string.data_plans),

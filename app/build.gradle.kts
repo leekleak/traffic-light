@@ -34,6 +34,9 @@ android {
         versionCode = 59
         versionName = "4.0-beta1"
         base.archivesName = "$namespace-$versionName"
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        }
     }
     buildTypes {
         release {
@@ -92,6 +95,17 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+        dex {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += listOf(
+                "META-INF/**/LICENSE.txt",
+                "META-INF/*.version",
+                "kotlin/**",
+                "DebugProbesKt.bin",
+            )
+        }
     }
 
     ndkVersion = "30.0.16248370" // Match with version in iperfIntegration
@@ -141,7 +155,6 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.koin.annotations)
-    implementation(libs.androidx.compose.adaptive)
 
     implementation(libs.androidx.lifecycle.service)
 
