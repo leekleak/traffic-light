@@ -103,7 +103,7 @@ private fun ScrollableBarGraphContent(
     val selectorRadiusPx = with(density) { 8.dp.toPx() }
     val selectorPath = remember(selectorRadiusPx) {
         val selectorSize = selectorRadiusPx * 2f
-        MaterialShapes.Arrow.toPath().asComposePath().apply {
+        MaterialShapes.Triangle.toPath().asComposePath().apply {
             transform(Matrix().apply { scale(selectorSize, selectorSize) })
             translate(-getBounds().center)
         }
