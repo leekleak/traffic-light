@@ -1059,11 +1059,11 @@ fun PlanSizeConfig(
 
         val formatter = remember { DecimalFormat("0.###") }
         val numberFormat = remember { NumberFormat.getInstance() }
-        val fieldState = rememberTextFieldState()
+        val fieldState = rememberTextFieldState("0")
 
         LaunchedEffect(size) {
             val formatted = formatter.format(size)
-            if (fieldState.text.toString() != formatted) {
+            if (fieldState.text.toString() == "0" && fieldState.text.toString() != formatted) {
                 fieldState.setTextAndPlaceCursorAtEnd(formatted)
             }
         }
