@@ -581,7 +581,13 @@ private fun LazyListScope.typeConfig(
                         )
                     },
                     onSelect = {
-                        onPlanChange(plan.copy(interval = TimeInterval.MONTH))
+                        val start = fromTimestamp(plan.startDate)
+                        val clampedStart = if (start.dayOfMonth > 28) {
+                            start.withDayOfMonth(28).toTimestamp()
+                        } else {
+                            plan.startDate
+                        }
+                        onPlanChange(plan.copy(interval = TimeInterval.MONTH, startDate = clampedStart))
                         haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
                     },
                     weight = 1f,
