@@ -29,7 +29,7 @@ android {
 
     defaultConfig {
         applicationId = "com.leekleak.trafficlight"
-        minSdk = 29
+        minSdk = 28
         targetSdk = 37
         versionCode = 59
         versionName = "4.0-beta1"
