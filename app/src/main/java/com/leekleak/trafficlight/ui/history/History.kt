@@ -345,7 +345,7 @@ private fun timespanTitle(dateParams: DateParams): String {
 @Composable
 private fun RowScope.UsageOverviewCard(
     usage: Long,
-    background: Color = colorScheme.surfaceContainer,
+    background: Color = colorScheme.surfaceContainerHigh,
     header: @Composable (Color) -> Unit,
 ) {
     val tint = contentColorFor(background)
