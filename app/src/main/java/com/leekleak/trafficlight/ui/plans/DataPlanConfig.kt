@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -59,7 +60,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -139,7 +139,7 @@ import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.components.parseSizeNumber
 import com.leekleak.core.ui.components.preference.IconPreference
 import com.leekleak.core.ui.components.preference.Preference
-import com.leekleak.core.ui.components.preference.SliderComponent
+import com.leekleak.core.ui.components.preference.SliderPreference
 import com.leekleak.core.ui.components.preference.SwitchPreference
 import com.leekleak.core.ui.components.rememberSyncedIntInput
 import com.leekleak.core.ui.components.rememberSyncedSizeInput
@@ -311,15 +311,14 @@ fun DataPlanConfig(
                     } }
 
                     Column(
-                        modifier = Modifier
-                            .padding(vertical = 4.dp)
-                            .card()
-                            .padding(vertical = 8.dp),
+                        modifier = Modifier.clip(MaterialTheme.shapes.large),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .animateContentSize(),
+                                .animateContentSize()
+                                .card()
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -352,33 +351,36 @@ fun DataPlanConfig(
                             }
                         }
 
-                        AnimatedVisibility(dialogs.appPicker, modifier = Modifier.fillMaxWidth()) {
+                        SlideAnimatedVisibility(dialogs.appPicker, modifier = Modifier.fillMaxWidth()) {
                             val textFieldState = rememberTextFieldState()
                             val searchResults by produceState<List<DataUID>>(initialValue = includedApps, textFieldState.text) {
                                 value = includedApps.search(textFieldState.text.toString(), context)
                             }
 
-                            Column(
-                                modifier = Modifier.padding(top = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                HorizontalDivider()
-                                AppSelector(searchResults, Modifier.fillMaxWidth()) { uid ->
-                                    viewModel.updatePlan {
-                                        it.copy(excludedApps = it.excludedApps +
-                                            (includedApps
-                                                .map { app -> app.uid }
-                                                .filter { app -> app == uid })
+                            Column {
+                                Spacer(Modifier.fillMaxWidth().height(4.dp))
+                                Column(
+                                    modifier = Modifier.card().padding(vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    AppSelector(searchResults, Modifier.fillMaxWidth()) { uid ->
+                                        viewModel.updatePlan {
+                                            it.copy(
+                                                excludedApps = it.excludedApps +
+                                                    (includedApps
+                                                        .map { app -> app.uid }
+                                                        .filter { app -> app == uid })
+                                            )
+                                        }
+                                    }
+                                    Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+                                        SearchField(
+                                            textFieldState = textFieldState,
+                                            placeholder = stringResource(R.string.search),
+                                            icon = R.drawable.search
                                         )
                                     }
-                                }
-                                Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    SearchField(
-                                        textFieldState = textFieldState,
-                                        placeholder = stringResource(R.string.search),
-                                        icon = R.drawable.search
-                                    )
                                 }
                             }
                         }
@@ -500,9 +502,9 @@ fun DataPlanConfig(
                     BasicTextField(
                         state = noteState,
                         modifier = Modifier
-                            .padding(vertical = 4.dp)
                             .fillMaxWidth()
-                            .card()
+                            .clip(MaterialTheme.shapes.large)
+                            .background(colorScheme.surfaceContainer)
                             .padding(12.dp),
                         textStyle = typography.bodyLarge.copy(color = colorScheme.onSurface),
                         cursorBrush = SolidColor(colorScheme.onSurface),
@@ -521,7 +523,9 @@ fun DataPlanConfig(
                 categoryTitleSmall { stringResource(R.string.background) }
                 item {
                     LazyRow(
-                        modifier = Modifier.padding(vertical = 4.dp).card(),
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.large)
+                            .background(colorScheme.surfaceContainer),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(8.dp)
                     ) {
@@ -561,17 +565,13 @@ private fun LazyListScope.typeConfig(
 ) {
     item {
         val haptic = LocalHapticFeedback.current
-        Column(
-            modifier = Modifier
-                .padding(vertical = 4.dp)
-                .card()
-        ) {
+        SettingsCategoryColumn {
             val interval by remember(plan) { derivedStateOf { plan.interval } }
             val monthlyString = stringResource(R.string.monthly)
             val customString = stringResource(R.string.custom)
             val toggleButtonContainerColors = IconButtonDefaults.iconButtonColors(containerColor = colorScheme.surfaceContainerHighest)
             ButtonGroup(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 expandedRatio = 0.05f,
                 overflowIndicator = {},
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -620,9 +620,8 @@ private fun LazyListScope.typeConfig(
 
             AnimatedContent(interval) { currentInterval ->
                 if (currentInterval == TimeInterval.MONTH) {
-                    Column {
-                        SliderComponent(
-                            modifier = Modifier.padding(horizontal = 8.dp),
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SliderPreference(
                             modifierLabelText = Modifier.width(46.dp),
                             title = stringResource(R.string.reset_day),
                             icon = R.drawable.history_2,
@@ -636,7 +635,6 @@ private fun LazyListScope.typeConfig(
                                 }
                             }
                         )
-                        HorizontalDivider()
                         SwitchPreference(
                             title = stringResource(R.string.rollover),
                             summary = stringResource(R.string.rollover_description),
@@ -839,7 +837,7 @@ private fun DateAndTimePicker(
     var datePickerVisible by remember { mutableStateOf(false) }
     var timePickerVisible by remember { mutableStateOf(false) }
     LazyRow(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().card(),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -988,13 +986,15 @@ fun AppSelector(
 @Composable
 fun BackgroundSelector(i: Int, newPlan: DataPlan, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
+    val selected = newPlan.uiBackground == i
+    val borderColor by animateColorAsState(if (selected) colorScheme.primary else colorScheme.primaryContainer)
     Box(
         modifier = Modifier
             .width(192.dp)
             .height(128.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(colorScheme.background)
-            .border(1.dp, colorScheme.primaryContainer, MaterialTheme.shapes.medium)
+            .border(1.dp, borderColor, MaterialTheme.shapes.medium)
             .clickable {
                 onClick()
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -1015,7 +1015,7 @@ fun BackgroundSelector(i: Int, newPlan: DataPlan, onClick: () -> Unit) {
             modifier = Modifier
                 .padding(8.dp)
                 .align(Alignment.TopEnd),
-            visible = newPlan.uiBackground == i,
+            visible = selected,
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
                 scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()),
             exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) +
