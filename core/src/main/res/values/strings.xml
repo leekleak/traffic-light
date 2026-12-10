@@ -14,6 +14,7 @@
     <string name="battery_optimization_description">Ensure system doesn\'t stop service</string>
     <string name="usage_statistics">Usage Permission</string>
     <string name="usage_statistics_description">Required for long-term data usage tracking.</string>
+    <string name="step_of">%1$d of %2$d</string>
     <string name="notification">Notification</string>
     <string name="screen_off_update">Update when screen is off</string>
     <string name="screen_off_update_description">Allows tracking usage on the AOD, but impacts battery.</string>
