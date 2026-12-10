@@ -13,6 +13,7 @@ import com.leekleak.core.util.DataSizeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import timber.log.Timber
 import java.util.UUID
 
 enum class TimeInterval {
@@ -104,15 +105,23 @@ class Converters {
 
     @ColumnTypeConverter
     fun fromListExtras(list: List<DataPlanExtra>): String {
-        return Json.encodeToString(list)
+        return extrasJson.encodeToString(list)
     }
 
     @ColumnTypeConverter
     fun toListExtras(data: String): List<DataPlanExtra> {
         return try {
-            Json.decodeFromString(data)
-        } catch (_: Exception) {
+            extrasJson.decodeFromString(data)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to decode data plan extras")
             listOf()
+        }
+    }
+
+    private companion object {
+        val extrasJson = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
         }
     }
 }

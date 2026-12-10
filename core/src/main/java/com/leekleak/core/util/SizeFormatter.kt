@@ -36,25 +36,8 @@ fun DataSize.formattedParts(extraPrecision: Boolean = false, speed: Boolean = fa
 data class DataSize (
     val byteValue: Long,
 ) {
-    val value: Double
-    val unit: DataSizeUnit
-    val precision: Int
-
-    init {
-        var i = 0
-        var newValue = byteValue.toDouble()
-        while (newValue >= 1024 && i < DataSizeUnit.entries.size - 1) {
-            newValue /= 1024
-            i++
-        }
-        value = newValue
-        unit = DataSizeUnit.entries[i]
-        precision = if (value >= 10 || unit == DataSizeUnit.KB) 0 else 1
-    }
-
     fun value(metric: Boolean = false): Double {
-        if (!metric) return value
-        val base = 1000.0
+        val base = if (metric) 1000.0 else 1024.0
         var i = 0
         var newValue = byteValue.toDouble()
         while (newValue >= base && i < DataSizeUnit.entries.size - 1) {
