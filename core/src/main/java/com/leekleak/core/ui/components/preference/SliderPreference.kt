@@ -21,6 +21,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,11 +77,18 @@ fun SliderComponent(
 ) {
     val haptic = LocalHapticFeedback.current
     val fontFamilyBold = remember { googleSans(weight = 800f) }
+    val valueIndex = values.indexOfFirst { it.first == value }.coerceAtLeast(0)
     val sliderState = rememberSliderState(
-        value = values.indexOfFirst { it.first == value }.coerceAtLeast(0).toFloat(),
+        value = valueIndex.toFloat(),
         steps = (values.size - 2).coerceAtLeast(0),
         trackRange = 0f..((values.size - 1).coerceAtLeast(0).toFloat()),
     )
+    
+    LaunchedEffect(valueIndex) {
+        if (sliderState.value.roundToInt() != valueIndex) {
+            sliderState.value = valueIndex.toFloat()
+        }
+    }
 
     Column(modifier = modifier.enabledAlpha(enabled)) {
         Row(
