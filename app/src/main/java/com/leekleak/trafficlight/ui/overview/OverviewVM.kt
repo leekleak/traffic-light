@@ -37,6 +37,7 @@ class OverviewVM(
 ) : ViewModel() {
     private val overviewLogic = OverviewLogic(networkUsageManager)
     private val refreshTrigger = MutableStateFlow(0)
+    private var initialLoadFresh = true
 
     val uiState: State<OverviewUiState> = transform(
         initialValue = OverviewUiState(),
@@ -72,6 +73,10 @@ class OverviewVM(
     }
 
     fun refresh() {
+        if (initialLoadFresh) { // Without this it may flicker on open
+            initialLoadFresh = false
+            return
+        }
         refreshTrigger.value += 1
     }
 
