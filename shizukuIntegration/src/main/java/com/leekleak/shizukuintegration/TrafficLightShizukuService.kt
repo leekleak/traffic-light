@@ -43,13 +43,13 @@ class TrafficLightShizukuService : ITrafficLightShizukuService.Stub() {
         )
     }
 
-    override fun getSubscriptionInfos(): List<SubscriptionInfo> {
+    override fun getSubscriptionInfos(): List<SubscriptionInfo>? {
         return transactForType(
             systemService = "isub",
             code = getSubscriptionInfoListTransaction(),
             interfaceName = "com.android.internal.telephony.ISub",
             parseReply = { reply -> reply.createTypedArrayList(SubscriptionInfo.CREATOR) }
-        ) ?: listOf()
+        )
     }
 
     fun <T> transactForType(
