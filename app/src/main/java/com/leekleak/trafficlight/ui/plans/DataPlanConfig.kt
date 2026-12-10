@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -130,9 +131,11 @@ import com.leekleak.core.ui.components.FancyDialog
 import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.NotificationWarningDialog
 import com.leekleak.core.ui.components.SearchField
+import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.ui.components.SlideAnimatedVisibility
 import com.leekleak.core.ui.components.categoryTitleSmall
 import com.leekleak.core.ui.components.formatSizeValue
+import com.leekleak.core.ui.components.gridItemShape
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.components.parseSizeNumber
 import com.leekleak.core.ui.components.preference.IconPreference
@@ -267,20 +270,13 @@ fun DataPlanConfig(
                     Row(verticalAlignment = Alignment.Bottom) {
                         CategoryTitleSmallText(stringResource(R.string.usage))
                         Spacer(modifier = Modifier.weight(1f))
-
                     }
                 }
                 item {
-                    Column(
-                        modifier = Modifier
-                            .padding(vertical = 4.dp)
-                            .card()
-                    ) {
+                    SettingsCategoryColumn {
                         Button(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.small,
                             enabled = canEstimate,
                             onClick = {
                                 viewModel.onCalculateUsage()
@@ -296,9 +292,7 @@ fun DataPlanConfig(
                                 text = stringResource(R.string.estimate_usage)
                             )
                         }
-                        HorizontalDivider()
                         UsageInputPreference(newPlan) { usage -> viewModel.updatePlan { it.copy(mainDataUsed = usage) } }
-                        HorizontalDivider()
                         ExtrasConfig(
                             newPlan = newPlan,
                             showAddExtraDialog = dialogs.addExtra,
@@ -420,76 +414,83 @@ fun DataPlanConfig(
                         }
                     }
 
-                    SwitchPreference (
-                        title = stringResource(R.string.notification),
-                        summary = stringResource(R.string.plan_notification_description),
-                        icon = R.drawable.usage_notification,
-                        value = newPlan.notification && notificationPermission,
-                        onValueChanged = { enabled ->
-                            onNotificationValueChanged(
-                                enabled,
-                                PendingNotificationSetting.Foreground,
-                                viewModel::onForegroundNotificationValueChanged
-                            )
-                        },
-                    )
-                    SlideAnimatedVisibility(
-                        newPlan.notification &&
-                            notificationPermission &&
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
-                    ) {
-                        Row (
-                            modifier = Modifier.height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    SettingsCategoryColumn {
+                        SwitchPreference(
+                            title = stringResource(R.string.notification),
+                            summary = stringResource(R.string.plan_notification_description),
+                            icon = R.drawable.usage_notification,
+                            value = newPlan.notification && notificationPermission,
+                            onValueChanged = { enabled ->
+                                onNotificationValueChanged(
+                                    enabled,
+                                    PendingNotificationSetting.Foreground,
+                                    viewModel::onForegroundNotificationValueChanged
+                                )
+                            },
+                        )
+                        SlideAnimatedVisibility(
+                            newPlan.notification &&
+                                    notificationPermission &&
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
                         ) {
-                            SwitchPreference(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.live_notification),
-                                icon = R.drawable.app_badging,
-                                value = newPlan.liveNotification && notificationPermission,
-                                onValueChanged = { enabled ->
-                                    onNotificationValueChanged(
-                                        enabled,
-                                        PendingNotificationSetting.Live,
-                                        viewModel::onLiveNotificationValueChanged
-                                    )
-                                }
-                            )
-                            IconPreference(
-                                title = stringResource(R.string.help),
-                                icon = R.drawable.help,
-                                onClick = { openLink(activity, "https://github.com/leekleak/traffic-light/wiki/Troubleshooting#notifications") },
-                            )
+                            Row(
+                                modifier = Modifier.height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SwitchPreference(
+                                    modifier = Modifier.weight(1f),
+                                    title = stringResource(R.string.live_notification),
+                                    icon = R.drawable.app_badging,
+                                    value = newPlan.liveNotification && notificationPermission,
+                                    onValueChanged = { enabled ->
+                                        onNotificationValueChanged(
+                                            enabled,
+                                            PendingNotificationSetting.Live,
+                                            viewModel::onLiveNotificationValueChanged
+                                        )
+                                    }
+                                )
+                                IconPreference(
+                                    title = stringResource(R.string.help),
+                                    icon = R.drawable.help,
+                                    onClick = {
+                                        openLink(
+                                            activity,
+                                            "https://github.com/leekleak/traffic-light/wiki/Troubleshooting#notifications"
+                                        )
+                                    },
+                                )
+                            }
                         }
+                        SwitchPreference(
+                            title = stringResource(R.string.budget_overshoot_warning),
+                            summary = stringResource(R.string.budget_overshoot_warning_description),
+                            icon = R.drawable.warning,
+                            value = newPlan.budgetWarning && notificationPermission,
+                            enabled = newPlan.mainDataSize.byteValue > 0,
+                            onValueChanged = { enabled ->
+                                onNotificationValueChanged(
+                                    enabled,
+                                    PendingNotificationSetting.Budget,
+                                    viewModel::onBudgetNotificationValueChanged
+                                )
+                            }
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.safety_status_warning),
+                            summary = stringResource(R.string.safety_status_warning_description),
+                            icon = R.drawable.shield,
+                            value = newPlan.safetyWarning && notificationPermission,
+                            enabled = newPlan.mainDataSize.byteValue > 0,
+                            onValueChanged = { enabled ->
+                                onNotificationValueChanged(
+                                    enabled,
+                                    PendingNotificationSetting.Safety,
+                                    viewModel::onSafetyNotificationValueChanged
+                                )
+                            }
+                        )
                     }
-                    SwitchPreference(
-                        title = stringResource(R.string.budget_overshoot_warning),
-                        summary = stringResource(R.string.budget_overshoot_warning_description),
-                        icon = R.drawable.warning,
-                        value = newPlan.budgetWarning && notificationPermission,
-                        enabled = newPlan.mainDataSize.byteValue > 0,
-                        onValueChanged = { enabled ->
-                            onNotificationValueChanged(
-                                enabled,
-                                PendingNotificationSetting.Budget,
-                                viewModel::onBudgetNotificationValueChanged
-                            )
-                        }
-                    )
-                    SwitchPreference(
-                        title = stringResource(R.string.safety_status_warning),
-                        summary = stringResource(R.string.safety_status_warning_description),
-                        icon = R.drawable.shield,
-                        value = newPlan.safetyWarning && notificationPermission,
-                        enabled = newPlan.mainDataSize.byteValue > 0,
-                        onValueChanged = { enabled ->
-                            onNotificationValueChanged(
-                                enabled,
-                                PendingNotificationSetting.Safety,
-                                viewModel::onSafetyNotificationValueChanged
-                            )
-                        }
-                    )
                 }
                 categoryTitleSmall { stringResource(R.string.notes) }
                 item {
@@ -1181,21 +1182,30 @@ private fun ExtrasConfig(
     }
 
     val extrasWithAdd = newPlan.extras.map { it as Any? } + listOf(null)
+    val small = MaterialTheme.shapes.small
+    val large = MaterialTheme.shapes.large
     Column(
-        modifier = Modifier.padding(horizontal = 4.dp).padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        extrasWithAdd.chunked(2).forEach { chunk ->
+        extrasWithAdd.chunked(2).forEachIndexed { rowIndex, chunk ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                chunk.forEach { extra ->
+                chunk.forEachIndexed { columnIndex, extra ->
+                    val shape = gridItemShape(
+                        index = rowIndex * 2 + columnIndex,
+                        count = extrasWithAdd.size,
+                        columns = 2,
+                        small = small,
+                        large = large,
+                        hasNeighborAbove = true,
+                    )
                     if (extra is DataPlanExtra) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(MaterialTheme.shapes.small)
+                                .clip(shape)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     extraPendingDeletion = extra
@@ -1204,12 +1214,10 @@ private fun ExtrasConfig(
                             ExtraGraph(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        colorScheme.surface,
-                                        MaterialTheme.shapes.small
-                                    ),
+                                    .background(colorScheme.surfaceContainer, shape),
                                 extra = extra,
-                                showOnlyMax = false
+                                showOnlyMax = false,
+                                shape = shape,
                             )
                         }
                     } else {
@@ -1225,8 +1233,8 @@ private fun ExtrasConfig(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(128.dp)
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(colorScheme.surface)
+                                .clip(shape)
+                                .background(colorScheme.surfaceContainer)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                     onShowAddExtraDialogChange(true)

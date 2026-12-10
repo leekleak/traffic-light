@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -49,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -63,8 +65,10 @@ import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.InfoCard
 import com.leekleak.core.ui.components.MiniCard
 import com.leekleak.core.ui.components.MiniCardState
+import com.leekleak.core.ui.components.SettingsCategoryRow
 import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.components.TrendCard
+import com.leekleak.core.ui.components.gridItemShape
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.isWidescreenWindow
 import com.leekleak.core.ui.theme.LocalSizeMetric
@@ -419,27 +423,32 @@ private fun LazyListScope.extras(
     item(key = "extras") {
         Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
             CategoryTitleText(stringResource(R.string.extras))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                activeExtras.chunked(2).forEach { chunk ->
+            val small = MaterialTheme.shapes.small
+            val large = MaterialTheme.shapes.large
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                activeExtras.chunked(2).forEachIndexed { rowIndex, row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        ExtraGraph(
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(colorScheme.surface, MaterialTheme.shapes.medium),
-                            extra = chunk[0]
-                        )
-                        if (chunk.size > 1) {
+                        row.forEachIndexed { columnIndex, extra ->
+                            val shape = gridItemShape(
+                                index = rowIndex * 2 + columnIndex,
+                                count = activeExtras.size,
+                                columns = 2,
+                                small = small,
+                                large = large,
+                            )
                             ExtraGraph(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .background(colorScheme.surface, MaterialTheme.shapes.medium),
-                                extra = chunk[1]
+                                    .background(colorScheme.surfaceContainer, shape),
+                                extra = extra,
+                                shape = shape,
                             )
-                        } else {
-                            Box(Modifier.weight(1f))
+                        }
+                        repeat(2 - row.size) {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -455,10 +464,7 @@ private fun LazyListScope.usageInsights(
     item(key = "usage") {
         Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
             CategoryTitleText(stringResource(R.string.usage))
-            Row(
-                modifier = Modifier.height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            SettingsCategoryRow(modifier = Modifier.height(IntrinsicSize.Max)) {
                 val dataSafety = uiState.dataSafety
                 MiniCard(
                     state = dataSafety,
@@ -490,7 +496,7 @@ private fun LazyListScope.budgetInsights(
         Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
             CategoryTitleText(stringResource(R.string.budget))
             val metric = LocalSizeMetric.current
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsCategoryRow {
                 val todayBudget = uiState.budget?.today?.remaining ?: 0L
                 val todayString by remember(todayBudget, metric) { derivedStateOf {
                     DataSize(todayBudget).toStringParts(metric = metric)

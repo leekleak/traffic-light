@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -35,6 +36,7 @@ fun ExtraGraph(
     modifier: Modifier = Modifier,
     extra: DataPlanExtra,
     showOnlyMax: Boolean = false,
+    shape: Shape = MaterialTheme.shapes.medium,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
@@ -76,7 +78,7 @@ fun ExtraGraph(
 
     Canvas(modifier = modifier
         .height(128.dp)
-        .clip(MaterialTheme.shapes.medium)
+        .clip(shape)
     ) {
         if (!showOnlyMax) {
             val width = used.toFloat() / safeMax * size.width

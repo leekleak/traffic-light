@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -54,6 +53,7 @@ import com.leekleak.core.R
 import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.ui.components.HazeScaffold
+import com.leekleak.core.ui.components.gridItemShape
 import com.leekleak.core.ui.components.SpeedIconPreview
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.Navigator
@@ -148,7 +148,7 @@ private fun ToolGrid(tools: List<Tool>) {
                     rowTools.forEachIndexed { columnIndex, tool ->
                         ToolCard(
                             modifier = Modifier.weight(1f),
-                            shape = toolCardShape(
+                            shape = gridItemShape(
                                 index = rowIndex * columns + columnIndex,
                                 count = tools.size,
                                 columns = columns,
@@ -168,27 +168,6 @@ private fun ToolGrid(tools: List<Tool>) {
             }
         }
     }
-}
-
-internal fun toolCardShape(
-    index: Int,
-    count: Int,
-    columns: Int,
-    small: CornerBasedShape,
-    large: CornerBasedShape,
-): Shape {
-    val column = index % columns
-    val hasStart = column > 0
-    val hasEnd = column < columns - 1 && index + 1 < count
-    val hasAbove = index >= columns
-    val hasBelow = index + columns < count
-
-    return small.copy(
-        topStart = if (!hasAbove && !hasStart) large.topStart else small.topStart,
-        topEnd = if (!hasAbove && !hasEnd) large.topEnd else small.topEnd,
-        bottomEnd = if (!hasBelow && !hasEnd) large.bottomEnd else small.bottomEnd,
-        bottomStart = if (!hasBelow && !hasStart) large.bottomStart else small.bottomStart,
-    )
 }
 
 @Composable
