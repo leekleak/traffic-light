@@ -37,7 +37,7 @@ fun SlideAnimatedVisibility(
 
     AnimatedVisibility(
         visibleState = visibleState,
-        modifier = modifier.clip(MaterialTheme.shapes.medium),
+        modifier = modifier.clip(MaterialTheme.shapes.small),
         enter = fadeIn(tween()) + entrance,
         exit = fadeOut(tween()) + exit,
         content = content

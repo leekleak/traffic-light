@@ -423,8 +423,6 @@ private fun LazyListScope.extras(
     item(key = "extras") {
         Column(Modifier.animateItem().padding(horizontal = horizontalPadding)) {
             CategoryTitleText(stringResource(R.string.extras))
-            val small = MaterialTheme.shapes.small
-            val large = MaterialTheme.shapes.large
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 activeExtras.chunked(2).forEachIndexed { rowIndex, row ->
                     Row(
@@ -436,8 +434,6 @@ private fun LazyListScope.extras(
                                 index = rowIndex * 2 + columnIndex,
                                 count = activeExtras.size,
                                 columns = 2,
-                                small = small,
-                                large = large,
                             )
                             ExtraGraph(
                                 modifier = Modifier

@@ -435,7 +435,7 @@ fun DataPlanConfig(
                         ) {
                             Row(
                                 modifier = Modifier.height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 SwitchPreference(
                                     modifier = Modifier.weight(1f),
@@ -1182,8 +1182,6 @@ private fun ExtrasConfig(
     }
 
     val extrasWithAdd = newPlan.extras.map { it as Any? } + listOf(null)
-    val small = MaterialTheme.shapes.small
-    val large = MaterialTheme.shapes.large
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -1197,8 +1195,6 @@ private fun ExtrasConfig(
                         index = rowIndex * 2 + columnIndex,
                         count = extrasWithAdd.size,
                         columns = 2,
-                        small = small,
-                        large = large,
                         hasNeighborAbove = true,
                     )
                     if (extra is DataPlanExtra) {

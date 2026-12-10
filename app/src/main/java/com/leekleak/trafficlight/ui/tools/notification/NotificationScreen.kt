@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -57,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.glance.layout.Spacer
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.leekleak.core.R
 import com.leekleak.core.ui.components.BackAction
@@ -70,6 +73,7 @@ import com.leekleak.core.ui.components.SeparateSpeedIconPreview
 import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.ui.components.SlideAnimatedVisibility
 import com.leekleak.core.ui.components.SpeedIconPreview
+import com.leekleak.core.ui.components.gridItemShape
 import com.leekleak.core.ui.components.preference.NavigatePreference
 import com.leekleak.core.ui.components.preference.SwitchPreference
 import com.leekleak.core.ui.navigation.Navigator
@@ -213,7 +217,7 @@ private fun NotificationAccentPreference(
             .enabledAlpha(enabled)
             .padding(8.dp)
             .selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier.padding(vertical = 8.dp),
@@ -233,13 +237,38 @@ private fun NotificationAccentPreference(
                 style = MaterialTheme.typography.titleMedium,
             )
         }
+        Spacer(Modifier.height(0.dp))
         Row {
-            NotificationAccentButton(NotificationAccent.Default, value, onValueChanged, enabled)
+            NotificationAccentButton(
+                color = NotificationAccent.Default,
+                value = value,
+                shape = gridItemShape(0, 2, 1),
+                onValueChanged = onValueChanged,
+                enabled = enabled
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NotificationAccentButton(NotificationAccent.Primary, value, onValueChanged, enabled)
-            NotificationAccentButton(NotificationAccent.Secondary, value, onValueChanged, enabled)
-            NotificationAccentButton(NotificationAccent.Tertiary, value, onValueChanged, enabled)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            NotificationAccentButton(
+                color = NotificationAccent.Primary,
+                value = value,
+                shape = gridItemShape(2, 4, 2),
+                onValueChanged = onValueChanged,
+                enabled = enabled
+            )
+            NotificationAccentButton(
+                color = NotificationAccent.Secondary,
+                value = value,
+                shape = MaterialTheme.shapes.small,
+                onValueChanged = onValueChanged,
+                enabled = enabled
+            )
+            NotificationAccentButton(
+                color = NotificationAccent.Tertiary,
+                value = value,
+                shape = gridItemShape(3, 4, 2),
+                onValueChanged = onValueChanged,
+                enabled = enabled
+            )
         }
     }
 }
@@ -249,6 +278,7 @@ private fun NotificationAccentPreference(
 private fun RowScope.NotificationAccentButton(
     color: NotificationAccent,
     value: NotificationAccent,
+    shape: Shape,
     onValueChanged: (NotificationAccent) -> Unit,
     enabled: Boolean,
 ){
@@ -260,12 +290,11 @@ private fun RowScope.NotificationAccentButton(
         modifier = Modifier.weight(1f)
             .height(52.dp)
             .border(
-                width = 2.dp,
+                width = 1.5.dp,
                 color = borderColor,
-                shape = MaterialTheme.shapes.large
+                shape = shape
             )
-            .clip(MaterialTheme.shapes.large)
-            .background(color.color(), shape = MaterialTheme.shapes.large)
+            .background(color.color(), shape = shape)
             .semantics {
                 if (color != NotificationAccent.Default) contentDescription = label
             }

@@ -133,8 +133,6 @@ private fun ToolGrid(tools: List<Tool>) {
         val columns = ((maxWidth + ToolGridSpacing) / (ToolCardMinWidth + ToolGridSpacing))
             .toInt()
             .coerceAtLeast(1)
-        val small = MaterialTheme.shapes.small
-        val large = MaterialTheme.shapes.large
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -152,8 +150,6 @@ private fun ToolGrid(tools: List<Tool>) {
                                 index = rowIndex * columns + columnIndex,
                                 count = tools.size,
                                 columns = columns,
-                                small = small,
-                                large = large,
                             ),
                             decoration = tool.decoration,
                             title = tool.title,
