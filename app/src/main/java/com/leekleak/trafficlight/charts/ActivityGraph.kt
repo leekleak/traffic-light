@@ -172,13 +172,13 @@ fun ActivityGraph(
                         val row = ((offset.y - inner) / cell).toInt()
                         if (row !in 0..6) return@detectTapGestures
 
-                        for (group in monthGroups) {
+                        for ((startIndex, dayCount, leading, columns) in monthGroups) {
                             if (x < 0f) return@detectTapGestures
-                            val span = group.columns * cell
+                            val span = columns * cell
                             if (x < span) {
                                 val col = (x / cell).toInt()
-                                val index = group.startIndex + col * 7 + row - group.leading
-                                if (index < group.startIndex || index >= group.startIndex + group.dayCount) {
+                                val index = startIndex + col * 7 + row - leading
+                                if (index < startIndex || index >= startIndex + dayCount) {
                                     return@detectTapGestures
                                 }
                                 val day = data[index]

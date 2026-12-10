@@ -10,7 +10,7 @@ val notificationModule = module {
     factory<TrafficSnapshotManager>()
 
     factory<SpeedNotification>()
-    factory { (scope: CoroutineScope, id: Int, hashedSubscriberID: String) ->
+    factory { [scope: CoroutineScope, id: Int, hashedSubscriberID: String] ->
         PlanNotification(
             serviceScope = scope,
             context = androidContext(),

@@ -674,7 +674,7 @@ fun RowScope.HistoryItemSettings(
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, FlowPreview::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 private fun AppSearchDialog(
     apps: List<DataUID>,
     onSelect: (uid: Int) -> Unit,
