@@ -12,6 +12,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupScope
 import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,15 +44,23 @@ fun ToggleButton(
     val press by interactionSource.collectIsPressedAsState()
 
     // Values grabbed from ShapeTokens
-    val cornerRadius by animateDpAsState(if (press || selected) 8.dp else 16.dp)
-
-    val containerColor by animateColorAsState(targetValue =
-        if (selected) selectedColors?.containerColor ?: colorScheme.primaryContainer
-        else unselectedColors?.containerColor ?: colorScheme.surfaceContainerHigh
+    val cornerRadius by animateDpAsState(
+        targetValue = if (press || selected) 8.dp else 16.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
     )
-    val contentColor by animateColorAsState(targetValue =
-        if (selected) selectedColors?.contentColor ?: colorScheme.onPrimaryContainer
-        else unselectedColors?.contentColor ?: colorScheme.onSurfaceVariant
+
+    val colorSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val containerColor by animateColorAsState(
+        targetValue =
+            if (selected) selectedColors?.containerColor ?: colorScheme.primaryContainer
+            else unselectedColors?.containerColor ?: colorScheme.surfaceContainerHigh,
+        animationSpec = colorSpec,
+    )
+    val contentColor by animateColorAsState(
+        targetValue =
+            if (selected) selectedColors?.contentColor ?: colorScheme.onPrimaryContainer
+            else unselectedColors?.contentColor ?: colorScheme.onSurfaceVariant,
+        animationSpec = colorSpec,
     )
     TextButton(
         modifier = modifier,

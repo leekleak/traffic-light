@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -23,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 
 @Composable
 fun SlideAnimatedVisibility(
@@ -32,14 +33,26 @@ fun SlideAnimatedVisibility(
     content: @Composable AnimatedVisibilityScope.() -> Unit
 ) {
     val visibleState = remember { MutableTransitionState(visible) }.apply { targetState = visible }
-    val entrance = if (horizontal) slideInHorizontally() + expandHorizontally() else slideInVertically() + expandVertically()
-    val exit = if (horizontal) slideOutHorizontally() + shrinkHorizontally() else slideOutVertically() + shrinkVertically()
+    val motionScheme = MaterialTheme.motionScheme
+    val slideSpec = motionScheme.defaultSpatialSpec<IntOffset>()
+    val sizeSpec = motionScheme.defaultSpatialSpec<IntSize>()
+    val fadeSpec = motionScheme.defaultEffectsSpec<Float>()
+    val entrance = if (horizontal) {
+        slideInHorizontally(slideSpec) + expandHorizontally(sizeSpec)
+    } else {
+        slideInVertically(slideSpec) + expandVertically(sizeSpec)
+    }
+    val exit = if (horizontal) {
+        slideOutHorizontally(slideSpec) + shrinkHorizontally(sizeSpec)
+    } else {
+        slideOutVertically(slideSpec) + shrinkVertically(sizeSpec)
+    }
 
     AnimatedVisibility(
         visibleState = visibleState,
         modifier = modifier.clip(MaterialTheme.shapes.small),
-        enter = fadeIn(tween()) + entrance,
-        exit = fadeOut(tween()) + exit,
+        enter = fadeIn(fadeSpec) + entrance,
+        exit = fadeOut(fadeSpec) + exit,
         content = content
     )
 }

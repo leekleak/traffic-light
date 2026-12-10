@@ -1,7 +1,6 @@
 package com.leekleak.trafficlight.charts
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation
@@ -83,6 +82,7 @@ private fun ScrollableBarGraphContent(
     val density = LocalDensity.current
     val metric = LocalSizeMetric.current
     val colorScheme = MaterialTheme.colorScheme
+    val heightSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     val canvasWidth = remember(availableWidth, density) {
         with(density) { (availableWidth - (CanvasHorizontalPadding * 2)).toPx() }
@@ -188,7 +188,7 @@ private fun ScrollableBarGraphContent(
                 when {
                     target == null -> if (bar.value != 0f || bar.targetValue != 0f) bar.snapTo(0f)
                     index in range -> if (bar.value != target && bar.targetValue != target) {
-                        this@LaunchedEffect.launch { bar.animateTo(target, tween()) }
+                        this@LaunchedEffect.launch { bar.animateTo(target, heightSpec) }
                     }
                     bar.value != target -> bar.snapTo(target)
                 }

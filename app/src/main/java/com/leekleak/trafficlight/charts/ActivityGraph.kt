@@ -1,7 +1,6 @@
 package com.leekleak.trafficlight.charts
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -142,15 +141,17 @@ fun ActivityGraph(
             textMeasurer.measure(DataSize(day.usage).toString(metric = metric), calloutValueStyle)
         }
     }
+    val calloutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val shapeSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val calloutAlpha = remember { Animatable(0f) }
     LaunchedEffect(selectedDate) {
-        if (selectedDate != null) calloutAlpha.animateTo(1f, tween(100))
+        if (selectedDate != null) calloutAlpha.animateTo(1f, calloutSpec)
     }
 
     LaunchedEffect(selectedDate, shapeAnimations) {
         shapeAnimations.forEachIndexed { index, animation ->
             val target = if (data.getOrNull(index)?.date == selectedDate) 1f else 0f
-            launch { animation.animateTo(target, tween(100)) }
+            launch { animation.animateTo(target, shapeSpec) }
         }
     }
 

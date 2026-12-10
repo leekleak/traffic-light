@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -283,6 +282,7 @@ private fun RowScope.NotificationAccentButton(
     enabled: Boolean,
 ){
     val haptic = LocalHapticFeedback.current
+    val motionScheme = MaterialTheme.motionScheme
     val selected = value == color
     val label = color.label()
     val borderColor by animateColorAsState(if (selected) color.onColor() else color.onColor().copy(alpha = 0.2f))
@@ -314,8 +314,12 @@ private fun RowScope.NotificationAccentButton(
         ) {
             AnimatedVisibility (
                 visible = selected,
-                enter = fadeIn(tween()) + scaleIn() + expandHorizontally(),
-                exit = fadeOut(tween()) + scaleOut() + shrinkHorizontally()
+                enter = fadeIn(motionScheme.defaultEffectsSpec()) +
+                    scaleIn(motionScheme.fastSpatialSpec()) +
+                    expandHorizontally(motionScheme.fastSpatialSpec()),
+                exit = fadeOut(motionScheme.defaultEffectsSpec()) +
+                    scaleOut(motionScheme.fastSpatialSpec()) +
+                    shrinkHorizontally(motionScheme.fastSpatialSpec())
             ) {
                 Icon(
                     modifier = Modifier.padding(8.dp),

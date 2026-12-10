@@ -2,7 +2,6 @@ package com.leekleak.core.ui.components.preference
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -86,6 +85,7 @@ fun <T> DialogItemSelectPreference(
 ) {
     val currentValueLabel = values.find { it.first == value }?.second ?: value.toString()
     val haptic = LocalHapticFeedback.current
+    val motionScheme = MaterialTheme.motionScheme
     DialogPreference(
         modifier = modifier,
         title = title,
@@ -123,8 +123,10 @@ fun <T> DialogItemSelectPreference(
                     )
                     AnimatedVisibility(
                         visible = itemValue == value,
-                        enter = fadeIn(tween()) + scaleIn(),
-                        exit = fadeOut(tween()) + scaleOut()
+                        enter = fadeIn(motionScheme.defaultEffectsSpec()) +
+                            scaleIn(motionScheme.fastSpatialSpec()),
+                        exit = fadeOut(motionScheme.defaultEffectsSpec()) +
+                            scaleOut(motionScheme.fastSpatialSpec())
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.check_circle),

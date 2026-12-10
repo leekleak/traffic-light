@@ -2,7 +2,6 @@ package com.leekleak.trafficlight.ui.navigation
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -95,6 +94,8 @@ fun NavigationManager(navigator: Navigator) {
 
     val navigationBarHaze = rememberHazeState()
 
+    val screenFade = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+
     CompositionLocalProvider(
         LocalNavigationBarPadding provides remember(isWidescreen) {
             if (isWidescreen) {
@@ -123,18 +124,18 @@ fun NavigationManager(navigator: Navigator) {
                         rememberViewModelStoreNavEntryDecorator()
                     ),
                     transitionSpec = {
-                        if (navigator.backStack.size == 1) fadeIn(tween()) togetherWith fadeOut(tween())
+                        if (navigator.backStack.size == 1) fadeIn(screenFade) togetherWith fadeOut(screenFade)
                         else {
                             slideInHorizontally { it } togetherWith
-                            slideOutHorizontally { -it / 2 } + scaleOut(targetScale = 0.7f) + fadeOut()
+                            slideOutHorizontally { -it / 2 } + scaleOut(targetScale = 0.7f) + fadeOut(screenFade)
                         }
                     },
                     popTransitionSpec = {
-                        slideInHorizontally { -it / 2 } + scaleIn(initialScale = 0.7f) + fadeIn(tween()) togetherWith
+                        slideInHorizontally { -it / 2 } + scaleIn(initialScale = 0.7f) + fadeIn(screenFade) togetherWith
                         slideOutHorizontally { it }
                     },
                     predictivePopTransitionSpec = {
-                        slideInHorizontally { -it/2 } + scaleIn(initialScale = 0.7f) + fadeIn(tween()) togetherWith
+                        slideInHorizontally { -it / 2 } + scaleIn(initialScale = 0.7f) + fadeIn(screenFade) togetherWith
                         slideOutHorizontally { it }
                     }
                 )
@@ -156,6 +157,7 @@ private fun BottomNavigationBar(
     hazeState: HazeState,
 ) {
     val shape = CircleShape
+    val motionScheme = MaterialTheme.motionScheme
 
     Box(
         modifier = Modifier
@@ -166,8 +168,12 @@ private fun BottomNavigationBar(
     ) {
         AnimatedVisibility(
             visible = visible,
-            enter = slideInVertically { it } + fadeIn(tween()) + scaleIn(tween(), 0.7f),
-            exit = slideOutVertically { it } + fadeOut(tween()) + scaleOut(tween(), 0.7f)
+            enter = slideInVertically(motionScheme.defaultSpatialSpec()) { it } +
+                fadeIn(motionScheme.defaultEffectsSpec()) +
+                scaleIn(motionScheme.defaultSpatialSpec(), 0.7f),
+            exit = slideOutVertically(motionScheme.defaultSpatialSpec()) { it } +
+                fadeOut(motionScheme.defaultEffectsSpec()) +
+                scaleOut(motionScheme.defaultSpatialSpec(), 0.7f)
         ) {
             HorizontalFloatingToolbar(
                 modifier = Modifier
@@ -228,6 +234,7 @@ private fun SideNavigationRail(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.extraLarge
+    val motionScheme = MaterialTheme.motionScheme
 
     Box(
         modifier = modifier
@@ -236,8 +243,12 @@ private fun SideNavigationRail(
     ) {
         AnimatedVisibility(
             visible = visible,
-            enter = slideInHorizontally { it } + fadeIn(tween()) + scaleIn(tween(), 0.7f),
-            exit = slideOutHorizontally { it } + fadeOut(tween()) + scaleOut(tween(), 0.7f)
+            enter = slideInHorizontally(motionScheme.defaultSpatialSpec()) { it } +
+                fadeIn(motionScheme.defaultEffectsSpec()) +
+                scaleIn(motionScheme.defaultSpatialSpec(), 0.7f),
+            exit = slideOutHorizontally(motionScheme.defaultSpatialSpec()) { it } +
+                fadeOut(motionScheme.defaultEffectsSpec()) +
+                scaleOut(motionScheme.defaultSpatialSpec(), 0.7f)
         ) {
             VerticalFloatingToolbar(
                 modifier = Modifier

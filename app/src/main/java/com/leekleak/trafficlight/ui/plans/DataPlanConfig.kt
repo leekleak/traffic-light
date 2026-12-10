@@ -11,7 +11,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -1017,8 +1016,10 @@ fun BackgroundSelector(i: Int, newPlan: DataPlan, onClick: () -> Unit) {
                 .padding(8.dp)
                 .align(Alignment.TopEnd),
             visible = newPlan.uiBackground == i,
-            enter = fadeIn(tween()) + scaleIn(),
-            exit = fadeOut(tween()) + scaleOut()
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                scaleOut(MaterialTheme.motionScheme.fastSpatialSpec())
         ) {
             Icon (
                 painter = painterResource(R.drawable.checkmark),
