@@ -26,7 +26,6 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
@@ -50,7 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -364,7 +362,7 @@ private fun LazyListScope.dataPlanInsights(
 ) {
     val plan = uiState.selectedPlan
     val snapshot = uiState.planSnapshots[plan]
-    if (plan?.configured == false) configurePlanItem(plan, onConfigurePlan, horizontalPadding)
+    if (plan?.configured == false) configurePlanItem(plan, false, onConfigurePlan, horizontalPadding)
     if (plan != null && snapshot != null) {
         if (plan.note.isNotEmpty()) {
             item(key = "note") {
@@ -384,31 +382,44 @@ private fun LazyListScope.dataPlanInsights(
         if (plan.mainDataSize.byteValue > 0) budgetInsights(uiState, horizontalPadding)
         uiState.activityUsage?.let { activity(it, plan, horizontalPadding) }
     }
-    if (plan?.configured == true) configurePlanItem(plan, onConfigurePlan, horizontalPadding)
+    if (plan?.configured == true) configurePlanItem(plan, true, onConfigurePlan, horizontalPadding)
 }
 
 private fun LazyListScope.configurePlanItem(
     plan: DataPlan,
+    configured: Boolean,
     onConfigurePlan: (DataPlan) -> Unit,
     horizontalPadding: Dp = 0.dp,
 ) {
     item(key = "configure") {
         val haptic = LocalHapticFeedback.current
-        FilledTonalButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPadding),
-            shape = MaterialTheme.shapes.large,
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                onConfigurePlan(plan)
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
         ) {
-            Icon(painterResource(R.drawable.edit), contentDescription = null)
-            Text(
-                modifier = Modifier.padding(start = 8.dp),
-                text = stringResource(R.string.configure_plan)
-            )
+            val colors = if (!configured) ButtonDefaults.buttonColors()
+            else {
+                ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.surfaceContainer,
+                    contentColor = colorScheme.onSurface
+                )
+            }
+            Button(
+                modifier = Modifier
+                    .padding(horizontal = horizontalPadding),
+                shape = MaterialTheme.shapes.large,
+                colors = colors,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onConfigurePlan(plan)
+                }
+            ) {
+                Icon(painterResource(R.drawable.edit), contentDescription = null)
+                Text(
+                    modifier = Modifier.padding(start = 8.dp),
+                    text = stringResource(R.string.configure_plan)
+                )
+            }
         }
     }
 }
