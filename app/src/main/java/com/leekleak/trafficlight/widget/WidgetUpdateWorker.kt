@@ -32,15 +32,6 @@ fun startAlarmManager(context: Context) {
     )
 }
 
-fun killAlarmManager(context: Context) {
-    val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
-    val intent = Intent(context, WidgetUpdateReceiver::class.java)
-    val pendingIntent = PendingIntent.getBroadcast(context, 0, intent,
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-    )
-    alarmManager.cancel(pendingIntent)
-}
-
 class WidgetUpdateReceiver: BroadcastReceiver(), KoinComponent {
     private val applicationScope: CoroutineScope by inject()
     private val dataPlanManager: DataPlanManager by inject()

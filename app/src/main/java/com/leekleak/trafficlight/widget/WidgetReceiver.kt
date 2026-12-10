@@ -3,7 +3,6 @@ package com.leekleak.trafficlight.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.content.Intent.ACTION_SCREEN_OFF
 import android.content.Intent.ACTION_SCREEN_ON
 import android.content.IntentFilter
 import androidx.glance.ExperimentalGlanceApi
@@ -66,9 +65,6 @@ class WidgetReceiver: GlanceAppWidgetReceiver() {
             ACTION_SCREEN_ON -> {
                 startAlarmManager(context)
             }
-            ACTION_SCREEN_OFF -> {
-                killAlarmManager(context)
-            }
             else -> {
                 super.onReceive(context, intent)
             }
@@ -84,7 +80,6 @@ class WidgetReceiver: GlanceAppWidgetReceiver() {
         if (registered.load()) return
         context.applicationContext.registerReceiver(this, IntentFilter().apply {
             addAction(ACTION_SCREEN_ON)
-            addAction(ACTION_SCREEN_OFF)
         })
         registered.store(true)
     }
