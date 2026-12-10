@@ -58,7 +58,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.glance.layout.Spacer
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.leekleak.core.R
 import com.leekleak.core.ui.components.BackAction
@@ -98,8 +97,11 @@ fun NotificationScreen(
         verticalArrangement = Arrangement.Top
     ) {
         val notificationsEnabled = uiState.notification && uiState.notificationPermission
-        SettingsCategoryColumn {
+        Column(
+            modifier = Modifier.clip(MaterialTheme.shapes.large),
+        ) {
             OnOffSetting(uiState, setNotification)
+            Spacer(Modifier.height(4.dp))
             NotificationTypeSelector(
                 selected = uiState.notificationType,
                 onSelect = setNotificationType,
@@ -461,11 +463,14 @@ private fun NotificationTypeSelector(
     }
 
     SlideAnimatedVisibility(types[pagerState.currentPage] == SpeedNotificationType.Live && enabled) {
-        InfoCard(
-            title = stringResource(R.string.info),
-            description = stringResource(R.string.live_speed_notification_warning),
-            icon = R.drawable.info,
-        )
+        Column {
+            Spacer(Modifier.height(4.dp))
+            InfoCard(
+                title = stringResource(R.string.info),
+                description = stringResource(R.string.live_speed_notification_warning),
+                icon = R.drawable.info,
+            )
+        }
     }
 }
 
