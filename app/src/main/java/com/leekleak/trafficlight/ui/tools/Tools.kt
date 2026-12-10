@@ -194,7 +194,7 @@ private fun ToolCard(
                 scaleY = scale
             }
             .clip(shape)
-            .background(colorScheme.primaryContainer)
+            .background(colorScheme.surfaceContainer)
             .clickable(interactionSource = interactionSource, indication = ripple()) {
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onClick()
@@ -207,9 +207,9 @@ private fun ToolCard(
                 .size(140.dp)
                 .graphicsLayer { rotationZ = rotation }
                 .clip(decoration.toShape())
-                .background(colorScheme.primary.copy(alpha = 0.2f)),
+                .background(colorScheme.onSurface.copy(alpha = 0.1f)),
         )
-        CompositionLocalProvider(LocalContentColor provides colorScheme.onPrimaryContainer) {
+        CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) {
             Column(
                 modifier = Modifier
                     .matchParentSize()
