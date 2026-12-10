@@ -46,7 +46,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
@@ -808,7 +808,7 @@ private fun CustomPlanSetup(newPlan: DataPlan, onChange: (date:LocalDate, time: 
                         modifier = Modifier.width(IntrinsicSize.Min),
                         state = textFieldState,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        inputTransformation = InputTransformation.maxLength(3),
+                        inputTransformation = InputTransformation.maxLengthReject(3),
                         textStyle = typography.titleMediumEmphasized.copy(colorScheme.onPrimary),
                         cursorBrush = SolidColor(colorScheme.onPrimary),
                     )
@@ -1115,7 +1115,7 @@ fun PlanSizeConfig(
                         } else if (newText.length > 1 && newText.startsWith("0") && !newText.contains(".")) {
                             replace(0, 1, "")
                         }
-                    }.maxLength(5),
+                    }.maxLengthReject(5),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number
                     ),
