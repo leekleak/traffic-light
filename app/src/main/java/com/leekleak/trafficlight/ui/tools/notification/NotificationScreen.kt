@@ -110,12 +110,14 @@ fun NotificationScreen(
             enabled = notificationsEnabled,
         )
         CategoryTitleSmallText(stringResource(R.string.other))
-        NavigatePreference(
-            title = stringResource(R.string.advanced_settings),
-            icon = R.drawable.settings,
-            enabled = notificationsEnabled,
-            onClick = { navigator.goTo(NotificationAdvancedSettingsKey) }
-        )
+        SettingsCategoryColumn {
+            NavigatePreference(
+                title = stringResource(R.string.advanced_settings),
+                icon = R.drawable.settings,
+                enabled = notificationsEnabled,
+                onClick = { navigator.goTo(NotificationAdvancedSettingsKey) }
+            )
+        }
     }
 }
 

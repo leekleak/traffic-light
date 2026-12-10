@@ -1,5 +1,6 @@
 package com.leekleak.trafficlight.ui.tools
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,12 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -34,7 +39,6 @@ import com.leekleak.core.ui.components.SpeedIconPreview
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.Navigator
 import com.leekleak.core.ui.theme.AppTheme
-import com.leekleak.core.ui.theme.card
 import com.leekleak.trafficlight.BuildConfig
 import com.leekleak.trafficlight.ui.navigation.IperfScreenKey
 import com.leekleak.trafficlight.ui.navigation.NotificationSettingsKey
@@ -42,7 +46,7 @@ import com.leekleak.trafficlight.ui.navigation.OverlaySettingsKey
 import com.leekleak.trafficlight.ui.navigation.ToolsKey
 
 private val ToolCardMinWidth = 152.dp
-private val ToolGridSpacing = 8.dp
+private val ToolGridSpacing = 4.dp
 private val ToolCardHeight = 104.dp
 
 private class Tool(
@@ -105,19 +109,28 @@ private fun ToolGrid(tools: List<Tool>) {
         val columns = ((maxWidth + ToolGridSpacing) / (ToolCardMinWidth + ToolGridSpacing))
             .toInt()
             .coerceAtLeast(1)
+        val small = MaterialTheme.shapes.small
+        val large = MaterialTheme.shapes.large
 
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(ToolGridSpacing),
         ) {
-            tools.chunked(columns).forEach { rowTools ->
+            tools.chunked(columns).forEachIndexed { rowIndex, rowTools ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ToolGridSpacing),
                 ) {
-                    rowTools.forEach { tool ->
+                    rowTools.forEachIndexed { columnIndex, tool ->
                         ToolCard(
                             modifier = Modifier.weight(1f),
+                            shape = toolCardShape(
+                                index = rowIndex * columns + columnIndex,
+                                count = tools.size,
+                                columns = columns,
+                                small = small,
+                                large = large,
+                            ),
                             title = tool.title,
                             icon = tool.icon,
                             onClick = tool.onClick,
@@ -132,9 +145,31 @@ private fun ToolGrid(tools: List<Tool>) {
     }
 }
 
+private fun toolCardShape(
+    index: Int,
+    count: Int,
+    columns: Int,
+    small: CornerBasedShape,
+    large: CornerBasedShape,
+): Shape {
+    val column = index % columns
+    val hasStart = column > 0
+    val hasEnd = column < columns - 1 && index + 1 < count
+    val hasAbove = index >= columns
+    val hasBelow = index + columns < count
+
+    return small.copy(
+        topStart = if (!hasAbove && !hasStart) large.topStart else small.topStart,
+        topEnd = if (!hasAbove && !hasEnd) large.topEnd else small.topEnd,
+        bottomEnd = if (!hasBelow && !hasEnd) large.bottomEnd else small.bottomEnd,
+        bottomStart = if (!hasBelow && !hasStart) large.bottomStart else small.bottomStart,
+    )
+}
+
 @Composable
 private fun ToolCard(
     modifier: Modifier = Modifier,
+    shape: Shape,
     title: String,
     icon: @Composable () -> Unit,
     onClick: () -> Unit,
@@ -145,7 +180,8 @@ private fun ToolCard(
     Column(
         modifier = modifier
             .height(ToolCardHeight)
-            .card()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onClick()

@@ -37,8 +37,7 @@ fun InfoCard(
 ) {
     Row (
         modifier = Modifier
-            .height(IntrinsicSize.Max)
-            .padding(vertical = 2.dp),
+            .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
