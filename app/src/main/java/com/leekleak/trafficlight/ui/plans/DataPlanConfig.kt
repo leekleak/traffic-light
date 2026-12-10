@@ -772,7 +772,7 @@ private fun CustomPlanSetup(newPlan: DataPlan, onChange: (date:LocalDate, time: 
         onChange = { onChange(selectedDate, selectedTime, it) },
     )
 
-    fun currentMultiplier(): Int = textFieldState.text.toString().toIntOrNull() ?: 1
+    fun currentMultiplier(): Int = textFieldState.text.toString().toIntOrNull()?.takeIf { it > 0 } ?: newPlan.intervalMultiplier
 
     DateAndTimePicker(
         selectedDate = selectedDate,
