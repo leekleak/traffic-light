@@ -16,7 +16,6 @@
     <string name="screen_off_update_description">Permite el seguimiento en la pantalla siempre encendida (AOD), pero afecta a la batería.</string>
     <string name="wi_fi">Wi-Fi: %1$s</string>
     <string name="mobile">Datos Móviles: %1$s</string>
-    <string name="about">Acerca de</string>
     <string name="speed_in_bits">Mostrar la velocidad en bits</string>
     <string name="force_fallback">Forzar método alternativo de seguimiento</string>
     <string name="force_fallback_description">Útil cuando se usa una ROM con errores o conexión por ethernet</string>
@@ -34,7 +33,6 @@
     <string name="unknown">Desconocido</string>
     <string name="appearance">Apariencia</string>
     <string name="behavior">Comportamiento</string>
-    <string name="shizuku_not_running">Shizuku no está en ejecución.</string>
     <string name="sim_card">Tarjeta SIM</string>
     <string name="data_plans">Planes de datos</string>
     <string name="configure_plan">Configurar Plan</string>
@@ -65,8 +63,6 @@
     <string name="donate">Donar</string>
     <string name="selected_item">Seleccionado</string>
     <string name="delete">Borrar</string>
-    <string name="delete_plan">Borrar plan</string>
-    <string name="delete_plan_confirmation">¿Seguro que quiere borrar este plan? Esta acción no pude ser deshecha.</string>
     <string name="cancel">Cancelar</string>
     <string name="no_usage_detected">Ningún uso detectado</string>
     <string name="removed_apps">Apps retiradas</string>
@@ -92,8 +88,6 @@
     <string name="upload">Subir</string>
     <string name="download">Descargar</string>
     <string name="bidirectional">Bidireccional</string>
-    <string name="app_list">Listado de app</string>
-    <string name="hour_list">Horario</string>
     <string name="quick_filter">Filtrado rápido</string>
     <string name="persist">Persistir</string>
     <string name="open_app">Abrir app</string>

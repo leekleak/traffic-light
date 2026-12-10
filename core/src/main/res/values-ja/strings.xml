@@ -15,7 +15,6 @@
     <string name="screen_off_update_description">常時表示ディスプレイでの使用状況の追跡は可能ですが、バッテリー消費に影響します。</string>
     <string name="wi_fi">Wi-Fi: %1$s</string>
     <string name="mobile">モバイル: %1$s</string>
-    <string name="about">概要</string>
     <string name="speed_in_bits">速度をビットで表示</string>
     <string name="force_fallback">強制フォールバック速度追跡</string>
     <string name="force_fallback_description">バグのあるROMやイーサネットを使用する際に役立ちます</string>
@@ -34,7 +33,6 @@
     <string name="app_name">Traffic Light：ネットワークトラッカー</string>
     <string name="behavior">行動</string>
     <string name="appearance">外観</string>
-    <string name="shizuku_not_running">Shizukuが起動していません</string>
     <string name="sim_card">SIMカード</string>
     <string name="data_plans">データプラン</string>
     <string name="configure_plan">プランを構成する</string>
@@ -78,8 +76,6 @@
     <string name="upload">アップロード</string>
     <string name="download">ダウンロード</string>
     <string name="bidirectional">双方向</string>
-    <string name="app_list">アプリリスト</string>
-    <string name="hour_list">時間一覧</string>
     <string name="quick_filter">クイックフィルター</string>
     <string name="persist">接続する</string>
     <string name="open_app">アプリを開く</string>
