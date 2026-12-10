@@ -1,6 +1,7 @@
 package com.leekleak.trafficlight.ui.history
 
 import android.content.Intent
+import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,6 +97,7 @@ import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.getName
 import com.leekleak.core.util.toLocaleHourOnlyString
+import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.charts.LineGraph
 import com.leekleak.trafficlight.charts.ScrollableBarGraph
 import com.leekleak.trafficlight.charts.StreamingBarSource
@@ -288,10 +290,21 @@ private fun HistoryGraphAndFilters(
     uiState: HistoryUiState,
     updateDateQuery: (time: LocalDateTime, timespan: Timespan) -> Unit,
 ) {
+    val font = remember { googleSans(weight = 600f) }
+
     Column(
         modifier = Modifier.padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Text(
+            modifier = Modifier.fillMaxWidth(),
+            text = timespanTitle(uiState.dateParams),
+            fontFamily = font,
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         ScrollableBarGraph(
             source = uiState.barSource,
             minBarWidth = when (uiState.dateParams.timespan) {
@@ -311,6 +324,21 @@ private fun HistoryGraphAndFilters(
             }
             updateDateQuery(time, timespan)
         }
+    }
+}
+
+@Composable
+private fun timespanTitle(dateParams: DateParams): String {
+    val context = LocalContext.current
+    return remember(dateParams, context) {
+        val [start, end] = dateParams.getStartEnd()
+        val flags = when (dateParams.timespan) {
+            Timespan.Hour -> DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
+            Timespan.Day -> DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_NO_YEAR
+            Timespan.Week -> DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
+            Timespan.Month -> DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_SHOW_YEAR
+        } or DateUtils.FORMAT_SHOW_DATE
+        DateUtils.formatDateRange(context, start.toTimestamp(), end.toTimestamp(), flags)
     }
 }
 
