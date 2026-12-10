@@ -67,6 +67,7 @@ import com.leekleak.core.ui.components.LiveNotificationPreview
 import com.leekleak.core.ui.components.NotificationWarningDialog
 import com.leekleak.core.ui.components.ScreenPreview
 import com.leekleak.core.ui.components.SeparateSpeedIconPreview
+import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.ui.components.SlideAnimatedVisibility
 import com.leekleak.core.ui.components.SpeedIconPreview
 import com.leekleak.core.ui.components.preference.NavigatePreference
@@ -93,13 +94,15 @@ fun NotificationScreen(
         backAction = BackAction.Normal(navigator),
         verticalArrangement = Arrangement.Top
     ) {
-        OnOffSetting(uiState, setNotification)
         val notificationsEnabled = uiState.notification && uiState.notificationPermission
-        NotificationTypeSelector(
-            selected = uiState.notificationType,
-            onSelect = setNotificationType,
-            enabled = notificationsEnabled,
-        )
+        SettingsCategoryColumn {
+            OnOffSetting(uiState, setNotification)
+            NotificationTypeSelector(
+                selected = uiState.notificationType,
+                onSelect = setNotificationType,
+                enabled = notificationsEnabled,
+            )
+        }
         NotificationAppearanceSettings(
             uiState = uiState,
             setSpeedBits = setSpeedBits,
@@ -179,20 +182,21 @@ private fun NotificationAppearanceSettings(
 ) {
     CategoryTitleSmallText(stringResource(R.string.appearance))
 
-    SwitchPreference(
-        title = stringResource(R.string.speed_in_bits),
-        summary = null,
-        icon = R.drawable.speed,
-        value = uiState.speedBits,
-        enabled = enabled,
-        onValueChanged = setSpeedBits
-    )
-
-    NotificationAccentPreference(
-        value = uiState.notificationAccent,
-        onValueChanged = setNotificationAccent,
-        enabled = enabled,
-    )
+    SettingsCategoryColumn {
+        SwitchPreference(
+            title = stringResource(R.string.speed_in_bits),
+            summary = null,
+            icon = R.drawable.speed,
+            value = uiState.speedBits,
+            enabled = enabled,
+            onValueChanged = setSpeedBits
+        )
+        NotificationAccentPreference(
+            value = uiState.notificationAccent,
+            onValueChanged = setNotificationAccent,
+            enabled = enabled,
+        )
+    }
 }
 
 @Composable
@@ -203,7 +207,6 @@ private fun NotificationAccentPreference(
 ) {
     Column(
         modifier = Modifier
-            .padding(vertical = 2.dp)
             .card()
             .enabledAlpha(enabled)
             .padding(8.dp)
@@ -369,10 +372,8 @@ private fun NotificationTypeSelector(
         }
     }
 
-    CategoryTitleSmallText(stringResource(R.string.type))
     Column(
         modifier = Modifier
-            .padding(vertical = 2.dp)
             .card()
             .enabledAlpha(enabled)
     ) {

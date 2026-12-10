@@ -4,7 +4,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +29,7 @@ import com.leekleak.core.R
 import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.ui.components.HazeScaffold
+import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.ui.components.preference.DialogItemSelectPreference
 import com.leekleak.core.ui.components.preference.NavigatePreference
 import com.leekleak.core.ui.components.preference.SwitchPreference
@@ -66,10 +66,7 @@ private fun AboutSettings(navigator: Navigator) {
 
     CategoryTitleSmallText(stringResource(R.string.other))
 
-    Column(
-        modifier = Modifier.clip(MaterialTheme.shapes.large),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
+    SettingsCategoryColumn {
         NavigatePreference(
             title = stringResource(R.string.donate),
             icon = R.drawable.donate,
@@ -125,10 +122,7 @@ private fun InterfaceSettings(
         scroll.scrollTo(if (uiState.theme.isMaterial) 0 else panelWidth + spacingPx)
         aligned = true
     }
-    Column(
-        modifier = Modifier.clip(MaterialTheme.shapes.large),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
+    SettingsCategoryColumn {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

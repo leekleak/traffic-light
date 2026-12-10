@@ -51,7 +51,6 @@ fun SliderPreference(
    SliderComponent(
        modifier = modifier
            .fillMaxWidth()
-           .padding(vertical = 4.dp)
            .card()
            .padding(start = 8.dp, end = 16.dp, bottom = 4.dp),
        modifierLabelText = modifierLabelText,
@@ -83,7 +82,7 @@ fun SliderComponent(
         steps = (values.size - 2).coerceAtLeast(0),
         trackRange = 0f..((values.size - 1).coerceAtLeast(0).toFloat()),
     )
-    
+
     LaunchedEffect(valueIndex) {
         if (sliderState.value.roundToInt() != valueIndex) {
             sliderState.value = valueIndex.toFloat()

@@ -24,9 +24,8 @@ fun IconPreference(
 ) {
     Box(
         modifier = Modifier
-            .width(52.dp)
+            .width(64.dp)
             .fillMaxHeight()
-            .padding(vertical = 4.dp)
             .card()
             .clickable(enabled = enabled) { onClick.invoke() }
     ) {

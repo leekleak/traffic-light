@@ -19,6 +19,7 @@ import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.ScreenPreview
+import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.ui.components.preference.IconPreference
 import com.leekleak.core.ui.components.preference.NavigatePreference
 import com.leekleak.core.ui.components.preference.SliderPreference
@@ -67,59 +68,64 @@ private fun NotificationChannelSettings(
 
     CategoryTitleSmallText(stringResource(R.string.notification_channels))
 
-    SwitchPreference(
-        title = stringResource(R.string.speed_threshold),
-        summary = stringResource(R.string.speed_threshold_description),
-        icon = R.drawable.visibility_off,
-        value = uiState.speedThreshold,
-        onValueChanged = setSpeedThreshold
-    )
+    SettingsCategoryColumn {
+        SwitchPreference(
+            title = stringResource(R.string.speed_threshold),
+            summary = stringResource(R.string.speed_threshold_description),
+            icon = R.drawable.visibility_off,
+            value = uiState.speedThreshold,
+            onValueChanged = setSpeedThreshold
+        )
 
-    val speedBits = uiState.speedBits
-    val speedMetric = LocalSpeedMetric.current
-    val disconnectedString = stringResource(R.string.disconnected)
-    val values = remember(speedBits, disconnectedString, speedMetric) {
-        (listOf(-1L) + (0..10).map { 2.0.pow(it).toLong() }).map {
-            it to if (it < 0) disconnectedString else DataSize.kb(it)
-                .toString(speed = true, inBits = speedBits, metric = speedMetric)
+        val speedBits = uiState.speedBits
+        val speedMetric = LocalSpeedMetric.current
+        val disconnectedString = stringResource(R.string.disconnected)
+        val values = remember(speedBits, disconnectedString, speedMetric) {
+            (listOf(-1L) + (0..10).map { 2.0.pow(it).toLong() }).map {
+                it to if (it < 0) disconnectedString else DataSize.kb(it)
+                    .toString(speed = true, inBits = speedBits, metric = speedMetric)
+            }
         }
-    }
 
-    SliderPreference(
-        modifierLabelText = Modifier.widthIn(min = 128.dp),
-        title = stringResource(R.string.threshold),
-        icon = R.drawable.horizontal_align_right,
-        value = uiState.speedThresholdKb,
-        values = values,
-        enabled = uiState.speedThreshold,
-        onValueChanged = setSpeedThresholdKb
-    )
-    Row(
-        modifier = Modifier.height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        IconPreference(
-            title = stringResource(R.string.notification_channels),
-            icon = R.drawable.notification_settings,
+        SliderPreference(
+            modifierLabelText = Modifier.widthIn(min = 128.dp),
+            title = stringResource(R.string.threshold),
+            icon = R.drawable.horizontal_align_right,
+            value = uiState.speedThresholdKb,
+            values = values,
             enabled = uiState.speedThreshold,
-            onClick = {
-                val intent: Intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, activity?.packageName)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, SpeedNotification.NOTIFICATION_CHANNEL_ID_SILENT)
-                activity?.startActivity(intent)
-            },
+            onValueChanged = setSpeedThresholdKb
         )
-        NavigatePreference(
-            title = stringResource(R.string.doesn_t_work),
-            icon = R.drawable.help,
-            enabled = uiState.speedThreshold,
-            onClick = {
-                openLink(
-                    activity,
-                    "https://github.com/leekleak/traffic-light/wiki/Troubleshooting#notification-doesnt-get-silenced"
-                )
-            },
-        )
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconPreference(
+                title = stringResource(R.string.notification_channels),
+                icon = R.drawable.notification_settings,
+                enabled = uiState.speedThreshold,
+                onClick = {
+                    val intent: Intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, activity?.packageName)
+                        .putExtra(
+                            Settings.EXTRA_CHANNEL_ID,
+                            SpeedNotification.NOTIFICATION_CHANNEL_ID_SILENT
+                        )
+                    activity?.startActivity(intent)
+                },
+            )
+            NavigatePreference(
+                title = stringResource(R.string.doesn_t_work),
+                icon = R.drawable.help,
+                enabled = uiState.speedThreshold,
+                onClick = {
+                    openLink(
+                        activity,
+                        "https://github.com/leekleak/traffic-light/wiki/Troubleshooting#notification-doesnt-get-silenced"
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -131,23 +137,25 @@ private fun BehaviorSettings(
 ) {
     CategoryTitleSmallText(stringResource(R.string.behavior))
 
-    SwitchPreference(
-        title = stringResource(R.string.screen_off_update),
-        summary = stringResource(R.string.screen_off_update_description),
-        icon = R.drawable.aod,
-        value = uiState.modeAOD,
-        onValueChanged = setModeAOD
-    )
+    SettingsCategoryColumn {
+        SwitchPreference(
+            title = stringResource(R.string.screen_off_update),
+            summary = stringResource(R.string.screen_off_update_description),
+            icon = R.drawable.aod,
+            value = uiState.modeAOD,
+            onValueChanged = setModeAOD
+        )
 
-    SwitchPreference(
-        title = stringResource(R.string.force_fallback),
-        summary = if (uiState.doesFallbackWork) stringResource(R.string.force_fallback_description)
-        else stringResource(R.string.fallback_unsupported),
-        icon = R.drawable.fallback,
-        value = uiState.forceFallback,
-        enabled = uiState.doesFallbackWork,
-        onValueChanged = setForceFallback
-    )
+        SwitchPreference(
+            title = stringResource(R.string.force_fallback),
+            summary = if (uiState.doesFallbackWork) stringResource(R.string.force_fallback_description)
+            else stringResource(R.string.fallback_unsupported),
+            icon = R.drawable.fallback,
+            value = uiState.forceFallback,
+            enabled = uiState.doesFallbackWork,
+            onValueChanged = setForceFallback
+        )
+    }
 }
 
 @Composable

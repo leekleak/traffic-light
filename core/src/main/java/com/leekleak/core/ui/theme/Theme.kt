@@ -92,7 +92,7 @@ enum class Theme {
 @Composable
 fun Modifier.card(backgroundColor: Color = colorScheme.surfaceContainer): Modifier {
     return this
-        .clip(MaterialTheme.shapes.medium)
+        .clip(MaterialTheme.shapes.small)
         .background(backgroundColor)
 }
 
