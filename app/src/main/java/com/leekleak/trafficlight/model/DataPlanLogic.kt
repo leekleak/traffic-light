@@ -1,4 +1,4 @@
-package com.leekleak.trafficlight.ui.plans
+package com.leekleak.trafficlight.model
 
 import com.leekleak.core.ui.components.MiniCardState
 import com.leekleak.core.util.toTimestamp
@@ -7,9 +7,7 @@ import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataPlan
 import com.leekleak.trafficlight.database.DataPlanSnapshot
 import com.leekleak.trafficlight.database.DataType
-import com.leekleak.trafficlight.database.TimeInterval
 import com.leekleak.trafficlight.database.UsageQuery
-import com.leekleak.trafficlight.model.NetworkUsageManager
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -58,25 +56,21 @@ class DataPlanLogic(val networkUsageManager: NetworkUsageManager) {
         return ((hourAverage24 / max(weekAverage, 1.0) - 1) * 100.0).roundToInt()
     }
 
-    fun getRemainingDailyBudget(dataPlan: DataPlan, snapshot: DataPlanSnapshot): Long {
-        val remaining = max(dataPlan.mainDataSize.byteValue - snapshot.mainDataUsed, 0L)
-        val dailyBudget = remaining / (dataPlan.getRemainingDuration().toDays() + 1)
-        return dailyBudget
-    }
-
-    suspend fun getRemainingDailyBudgetToday(dataPlan: DataPlan, snapshot: DataPlanSnapshot): Long {
-        val dailyBudget = getRemainingDailyBudget(dataPlan, snapshot)
-        if (dataPlan.interval == TimeInterval.DAY && dataPlan.intervalMultiplier == 1) return dailyBudget
-        val today = LocalDate.now()
-        val todayUsage = networkUsageManager.totalDayUsage(
-            query = UsageQuery(dataType = DataType.Mobile),
-            startDate = today,
-            subscriberId = dataPlan.decryptedID,
-            endDate = today.plusDays(1),
-            excludedApps = dataPlan.excludedApps.toSet(),
-        )
-        val remaining = max(dailyBudget - todayUsage, 0L)
-        return remaining
+    suspend fun getBudget(
+        dataPlan: DataPlan,
+        snapshot: DataPlanSnapshot,
+        lookbackDays: Int = 0,
+        now: LocalDateTime = LocalDateTime.now(),
+    ): PlanBudget = coroutineScope {
+        val usedByDate = BudgetCalculator.dayWindows(dataPlan, now, lookbackDays)
+            .map { window ->
+                async {
+                    window.date to getFilteredUsage(dataPlan, window.start.toTimestamp(), window.end.toTimestamp())
+                }
+            }
+            .awaitAll()
+            .toMap()
+        BudgetCalculator.compute(dataPlan, snapshot, usedByDate, now)
     }
 
     suspend fun getActivityUsage(
@@ -108,7 +102,7 @@ class DataPlanLogic(val networkUsageManager: NetworkUsageManager) {
             }
         }.awaitAll()
 
-        val dailyBudget = if (hasConfiguredBudget) {
+        val nominalDailyBudget = if (hasConfiguredBudget) {
             dataPlan.mainDataSize.byteValue / periodDays
         } else {
             percentileBudget(usages)
@@ -118,7 +112,7 @@ class DataPlanLogic(val networkUsageManager: NetworkUsageManager) {
             ActivityDay(
                 date = earliest.plusDays(index.toLong()),
                 usage = usage,
-                budget = dailyBudget,
+                nominalDailyBudget = nominalDailyBudget,
             )
         }
     }

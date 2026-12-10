@@ -8,8 +8,10 @@ import com.leekleak.trafficlight.charts.ActivityDay
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataPlan
 import com.leekleak.trafficlight.database.DataPlanSnapshot
+import com.leekleak.trafficlight.model.DataPlanLogic
 import com.leekleak.trafficlight.model.DataPlanManager
 import com.leekleak.trafficlight.model.PermissionManager
+import com.leekleak.trafficlight.model.PlanBudget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -25,8 +27,7 @@ data class DataPlansUiState(
     val selectedPlan: DataPlan? = null,
     val dataSafety: MiniCardState = MiniCardState.NEUTRAL,
     val trend: Int = 0,
-    val todayBudget: Long = 0,
-    val remainingDailyBudget: Long = 0,
+    val budget: PlanBudget? = null,
     val activityUsage: List<ActivityDay>? = null,
     val topApps: List<AppUsage>? = null,
     val shizukuPermissionGranted: Boolean = false,
@@ -103,12 +104,8 @@ class DataPlansVM(
         pair?.let { [plan, snapshot] -> dataPlansLogic.getDataSafety(plan, snapshot) }
     }.distinctUntilChanged()
 
-    private val todayBudgetFlow = planFlow.map { pair ->
-        pair?.let { [plan, snapshot] -> dataPlansLogic.getRemainingDailyBudgetToday(plan, snapshot) }
-    }.distinctUntilChanged()
-
-    private val remainingDailyBudgetFlow = planFlow.map { pair ->
-        pair?.let { [plan, snapshot] -> dataPlansLogic.getRemainingDailyBudget(plan, snapshot) }
+    private val budgetFlow = planFlow.map { pair ->
+        pair?.let { [plan, snapshot] -> dataPlansLogic.getBudget(plan, snapshot) }
     }.distinctUntilChanged()
 
     private val trendFlow = planFlow.map { pair ->
@@ -130,8 +127,7 @@ class DataPlansVM(
         selectedDataPlan,
         dataSafetyFlow,
         trendFlow,
-        todayBudgetFlow,
-        remainingDailyBudgetFlow,
+        budgetFlow,
         activityUsageFlow,
         topAppsFlow,
         permissionManager.shizukuPermissionGranted,
@@ -143,12 +139,11 @@ class DataPlansVM(
         val plan = flows[2] as DataPlan?
         val safety = flows[3] as MiniCardState? ?: MiniCardState.NEUTRAL
         val trend = flows[4] as Int? ?: 0
-        val today = flows[5] as Long? ?: 0L
-        val remaining = flows[6] as Long? ?: 0L
-        val activityUsage = flows[7] as List<ActivityDay>?
-        val apps = flows[8] as List<AppUsage>?
-        val shizukuPermissionGranted = flows[9] as Boolean
-        val shizukuRunning = flows[10] as Boolean
+        val budget = flows[5] as PlanBudget?
+        val activityUsage = flows[6] as List<ActivityDay>?
+        val apps = flows[7] as List<AppUsage>?
+        val shizukuPermissionGranted = flows[8] as Boolean
+        val shizukuRunning = flows[9] as Boolean
 
         DataPlansUiState(
             activePlans = activePlans,
@@ -156,8 +151,7 @@ class DataPlansVM(
             planSnapshots = planSnapshots,
             dataSafety = safety,
             trend = trend,
-            todayBudget = today,
-            remainingDailyBudget = remaining,
+            budget = budget,
             activityUsage = activityUsage,
             topApps = apps,
             shizukuPermissionGranted = shizukuPermissionGranted,

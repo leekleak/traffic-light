@@ -491,7 +491,7 @@ private fun LazyListScope.budgetInsights(
             CategoryTitleText(stringResource(R.string.budget))
             val metric = LocalSizeMetric.current
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val todayBudget = uiState.todayBudget
+                val todayBudget = uiState.budget?.today?.remaining ?: 0L
                 val todayString by remember(todayBudget, metric) { derivedStateOf {
                     DataSize(todayBudget).toStringParts(metric = metric)
                 } }
@@ -509,9 +509,9 @@ private fun LazyListScope.budgetInsights(
                     }
                 )
 
-                val remainingDailyBudget = uiState.remainingDailyBudget
-                val remainingString by remember(remainingDailyBudget, metric) { derivedStateOf {
-                    DataSize(remainingDailyBudget).toStringParts(metric = metric)
+                val dailyAllowance = uiState.budget?.today?.allowance ?: 0L
+                val dailyString by remember(dailyAllowance, metric) { derivedStateOf {
+                    DataSize(dailyAllowance).toStringParts(metric = metric)
                 } }
                 MiniCard(
                     state = MiniCardState.NEUTRAL,
@@ -519,10 +519,10 @@ private fun LazyListScope.budgetInsights(
                     title = stringResource(R.string.daily),
                     description = buildAnnotatedString {
                         withStyle(style = SpanStyle(fontSize = 24.sp)) {
-                            append("${remainingString.first}${remainingString.second}")
+                            append("${dailyString.first}${dailyString.second}")
                         }
                         withStyle(style = SpanStyle(fontSize = 20.sp)) {
-                            append(remainingString.third)
+                            append(dailyString.third)
                         }
                     }
                 )

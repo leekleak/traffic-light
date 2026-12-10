@@ -126,8 +126,8 @@ data class DataPlan(
         }
     }
 
-    fun getStartDate(next: Boolean = false): LocalDateTime {
-        val index = periodIndexAt(LocalDateTime.now())
+    fun getStartDate(next: Boolean = false, at: LocalDateTime = LocalDateTime.now()): LocalDateTime {
+        val index = periodIndexAt(at)
         return periodBoundary(if (next) index + 1 else index)
     }
 

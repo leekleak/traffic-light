@@ -7,10 +7,10 @@ import android.content.Context
 import android.content.Context.ALARM_SERVICE
 import android.content.Intent
 import androidx.glance.appwidget.updateAll
+import com.leekleak.trafficlight.model.DataPlanLogic
 import com.leekleak.trafficlight.model.DataPlanManager
 import com.leekleak.trafficlight.model.DataPlanRefresh
 import com.leekleak.trafficlight.services.notifications.WarningNotificationHelper
-import com.leekleak.trafficlight.ui.plans.DataPlanLogic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
@@ -61,11 +61,11 @@ class WidgetUpdateReceiver: BroadcastReceiver(), KoinComponent {
             var currentPlan = refreshedPlan.plan
 
             if (currentPlan.budgetWarning && currentPlan.mainDataSize.byteValue > 0) {
-                val remainingBudget = dataPlanLogic.getRemainingDailyBudgetToday(currentPlan, refreshedPlan.snapshot)
-                if (remainingBudget <= 0L && !currentPlan.budgetOvershotNotified) {
+                val overshot = dataPlanLogic.getBudget(currentPlan, refreshedPlan.snapshot).today.isOvershot
+                if (overshot && !currentPlan.budgetOvershotNotified) {
                     WarningNotificationHelper.showBudgetWarning(context, currentPlan)
                     currentPlan = currentPlan.copy(budgetOvershotNotified = true)
-                } else if (remainingBudget > 0L && currentPlan.budgetOvershotNotified) {
+                } else if (!overshot && currentPlan.budgetOvershotNotified) {
                     currentPlan = currentPlan.copy(budgetOvershotNotified = false)
                 }
             }

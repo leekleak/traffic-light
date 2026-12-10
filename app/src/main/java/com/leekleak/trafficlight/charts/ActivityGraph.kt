@@ -47,7 +47,7 @@ import kotlin.math.ceil
 data class ActivityDay(
     val date: LocalDate,
     val usage: Long = 0L,
-    val budget: Long = 0L,
+    val nominalDailyBudget: Long = 0L,
 )
 
 private data class MonthGroup(
@@ -256,8 +256,8 @@ fun ActivityGraph(
                     val left = groupX + col * cell + inset
                     val top = row * cell + inset
 
-                    val ratio = if (day.budget > 0L) {
-                        (day.usage.toFloat() / day.budget.toFloat()).coerceAtLeast(0f)
+                    val ratio = if (day.nominalDailyBudget > 0L) {
+                        (day.usage.toFloat() / day.nominalDailyBudget.toFloat()).coerceAtLeast(0f)
                     } else {
                         0f
                     }
