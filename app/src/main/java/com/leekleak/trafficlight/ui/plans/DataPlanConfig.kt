@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -108,7 +109,10 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -170,6 +174,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.E
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 @Composable
 fun DataPlanConfig(
@@ -712,7 +717,17 @@ private fun UsageInputPreference(
                     BasicTextField(
                         modifier = Modifier
                             .width(IntrinsicSize.Min)
-                            .height(IntrinsicSize.Min),
+                            .height(IntrinsicSize.Min)
+                            // Manually align text vertically because compose cannot be trusted to do
+                            // it without messing up
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                val baseline = placeable[FirstBaseline]
+                                val capHeight = 22.sp.toPx() * 0.716f // digit height in Google Sans Flex
+                                val dy = if (baseline == AlignmentLine.Unspecified) 0
+                                         else (placeable.height / 2f - (baseline - capHeight / 2f)).roundToInt()
+                                layout(placeable.width, placeable.height) { placeable.place(0, dy) }
+                            },
                         state = textFieldState,
                         textStyle = TextStyle(
                             fontFamily = font,
