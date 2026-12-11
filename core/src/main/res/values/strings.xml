@@ -66,6 +66,7 @@
     <string name="no_apps">No apps</string>
     <string name="no_usage_detected">No usage detected</string>
     <string name="day">Day</string>
+    <string name="date">Date</string>
     <string name="time">Time</string>
     <string name="length">Length</string>
     <string name="days">Days</string>

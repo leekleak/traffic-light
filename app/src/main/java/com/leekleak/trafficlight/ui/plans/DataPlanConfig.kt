@@ -788,6 +788,7 @@ private fun CustomPlanSetup(newPlan: DataPlan, onChange: (date:LocalDate, time: 
     fun currentMultiplier(): Int = textFieldState.text.toString().toIntOrNull()?.takeIf { it > 0 } ?: newPlan.intervalMultiplier
 
     DateAndTimePicker(
+        modifier = Modifier.card(),
         selectedDate = selectedDate,
         selectedTime = selectedTime,
         datePickerState = datePickerState,
@@ -839,6 +840,7 @@ private fun CustomPlanSetup(newPlan: DataPlan, onChange: (date:LocalDate, time: 
 
 @Composable
 private fun DateAndTimePicker(
+    modifier: Modifier = Modifier,
     selectedDate: LocalDate?,
     selectedTime: LocalTime?,
     datePickerState: DatePickerState,
@@ -852,7 +854,7 @@ private fun DateAndTimePicker(
     var datePickerVisible by remember { mutableStateOf(false) }
     var timePickerVisible by remember { mutableStateOf(false) }
     LazyRow(
-        modifier = Modifier.fillMaxWidth().card(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -863,7 +865,7 @@ private fun DateAndTimePicker(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(painterResource(R.drawable.day), null)
-                    Text(stringResource(R.string.day))
+                    Text(stringResource(R.string.date))
                 }
                 Button(
                     shape = MaterialTheme.shapes.medium,
@@ -1367,8 +1369,8 @@ private fun AddExtraDialog(
                     state = amountState,
                     modifier = Modifier
                         .weight(1f)
-                        .card()
-                        .background(colorScheme.background)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(colorScheme.surfaceContainerHigh)
                         .padding(8.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     textStyle = typography.bodyLarge.copy(color = colorScheme.onSurface),
@@ -1403,8 +1405,8 @@ private fun AddExtraDialog(
                     state = usageState,
                     modifier = Modifier
                         .weight(1f)
-                        .card()
-                        .background(colorScheme.background)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(colorScheme.surfaceContainerHigh)
                         .padding(8.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     textStyle = typography.bodyLarge.copy(color = colorScheme.onSurface),
