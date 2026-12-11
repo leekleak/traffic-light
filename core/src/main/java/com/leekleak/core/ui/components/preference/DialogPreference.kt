@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
 import com.leekleak.core.ui.components.FancyDialog
+import com.leekleak.core.ui.components.SettingsCategoryColumn
 
 @Composable
 fun DialogPreference(
@@ -93,24 +94,22 @@ fun <T> DialogItemSelectPreference(
         icon = icon,
         enabled = enabled,
     ) {
-        Column(
+        SettingsCategoryColumn(
             modifier = Modifier
-                .padding(vertical = 12.dp)
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             values.forEach { [itemValue, label] ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable {
                             onValueChanged(itemValue)
                             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                         }
-                        .background(if (itemValue == value) colorScheme.primary else colorScheme.background)
+                        .background(if (itemValue == value) colorScheme.primary else colorScheme.surfaceContainerHigh)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
