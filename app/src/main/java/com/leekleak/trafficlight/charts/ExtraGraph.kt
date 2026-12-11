@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leekleak.core.R
 import com.leekleak.trafficlight.database.DataPlanExtra
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.ui.theme.googleSans
@@ -56,7 +58,8 @@ fun ExtraGraph(
     val formatter = remember { DecimalFormat("0.#") }
     val string = remember(used, metric) { formatter.format(DataSize(used).getAsUnit(extra.unit, metric)) }
     val data = remember(extra, metric) { formatter.format(extra.dataAmount.getAsUnit(extra.unit, metric)) }
-    val stringAnnotated by remember(string, data, metric) { derivedStateOf {
+    val expiryText = stringResource(R.string.expires_on, expirationDate.toLocalDate().toString())
+    val stringAnnotated by remember(string, data, metric, expiryText) { derivedStateOf {
         buildAnnotatedString {
             if (!showOnlyMax) {
                 withStyle(style = SpanStyle(fontFamily = font1, fontSize = 46.sp)) {
@@ -71,7 +74,7 @@ fun ExtraGraph(
                 }
             }
             withStyle(style = SpanStyle(fontFamily = font2, fontSize = 14.sp)) {
-                append("Expires on:\n${expirationDate.toLocalDate()}")
+                append(expiryText)
             }
         }
     } }

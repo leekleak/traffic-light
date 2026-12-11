@@ -84,6 +84,7 @@
     <string name="mobile_data">Mobile data</string>
     <string name="notification_channels">Notification Channel Settings</string>
     <string name="go_back">Go back</string>
+    <string name="go_forward">Go forward</string>
     <string name="disconnected">Disconnected</string>
     <string name="overview">Overview</string>
     <string name="tools">Tools</string>
@@ -162,6 +163,7 @@
     <string name="rollover_description">Add unused data to an extra at the end of the period.</string>
     <string name="amount">Amount</string>
     <string name="expiry">Expiry</string>
+    <string name="expires_on">Expires on:\n%1$s</string>
     <string name="start">Start</string>
     <string name="invalid_extra_amount">Amount must be greater than zero</string>
     <string name="invalid_extra_usage">Usage must not exceed the amount</string>

@@ -457,7 +457,7 @@ private fun NotificationTypeSelector(
                 enabled = enabled && pagerState.currentPage != pagerState.pageCount - 1,
                 colors = highIconButtonColors(),
             ) {
-                Icon(painterResource(R.drawable.arrow_forward), stringResource(R.string.go_back))
+                Icon(painterResource(R.drawable.arrow_forward), stringResource(R.string.go_forward))
             }
         }
     }
