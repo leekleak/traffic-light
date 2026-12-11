@@ -143,9 +143,9 @@ private fun BoxBackground(
         .fillMaxWidth()
         .height(200.dp)
         .background(MaterialTheme.colorScheme.surface)
-        .clip(MaterialTheme.shapes.medium)
+        .clip(MaterialTheme.shapes.large)
         .clickable { onClick() }
-        .border(1.5.dp, borderColor, MaterialTheme.shapes.medium)
+        .border(1.5.dp, borderColor, MaterialTheme.shapes.large)
         .padding(8.dp)
     ) {
         background?.let { background ->

@@ -312,7 +312,7 @@ private fun ShizukuHintCard(
         modifier = modifier
             .fillMaxWidth()
             .height(200.dp)
-            .border(1.5.dp, colorScheme.secondary, MaterialTheme.shapes.medium)
+            .border(1.5.dp, colorScheme.secondary, MaterialTheme.shapes.large)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
