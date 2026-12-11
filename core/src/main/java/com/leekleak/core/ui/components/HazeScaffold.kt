@@ -166,7 +166,9 @@ fun HazeScaffold(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.height(TOP_BAR_HEIGHT),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(TOP_BAR_HEIGHT),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (backAction is BackAction.Normal) {
@@ -182,12 +184,12 @@ fun HazeScaffold(
                                 modifier = Modifier.padding(8.dp),
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 text = title
                             )
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     actions()
                 }
             }
