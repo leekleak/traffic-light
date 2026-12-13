@@ -247,4 +247,8 @@
     <string name="live_speed_notification_warning">Live speed notification is only visible while the app is closed.</string>
     <string name="months">Months</string>
     <string name="weeks">Weeks</string>
+    <string name="foreground">Foreground</string>
+    <string name="all_states">All states</string>
+    <string name="all_networks">All networks</string>
+    <string name="custom_query">Custom query</string>
 </resources>

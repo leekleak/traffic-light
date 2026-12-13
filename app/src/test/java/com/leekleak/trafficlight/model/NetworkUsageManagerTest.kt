@@ -4,6 +4,7 @@ import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
 import android.provider.Settings
 import com.leekleak.trafficlight.database.DataDirection
+import com.leekleak.trafficlight.database.DataState
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.core.util.toTimestamp
@@ -128,6 +129,93 @@ class NetworkUsageManagerTest {
         val usage1001 = result.find { it.uid == 1001 }
         assertEquals(150L, usage1001?.upload)
         assertEquals(250L, usage1001?.download)
+    }
+
+    @Test
+    fun `getNetworkDataForType merges both transports for all networks`() = runTest {
+        every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
+            val isMobile = it.invocation.args[0] as Int in DataType.Mobile.queryIndices
+            val summary = mockk<NetworkStats>(relaxed = true)
+            var bucketCount = 0
+            every { summary.hasNextBucket() } answers { bucketCount < 2 }
+            every { summary.getNextBucket(any()) } answers {
+                val bucket = it.invocation.args[0] as NetworkStats.Bucket
+                when {
+                    bucketCount == 0 && isMobile -> setBucketFields(bucket, uid = 1001, txBytes = 1L, rxBytes = 2L)
+                    bucketCount == 0 -> setBucketFields(bucket, uid = 1001, txBytes = 10L, rxBytes = 20L)
+                    isMobile -> setBucketFields(bucket, uid = 1002, txBytes = 300L, rxBytes = 400L)
+                    else -> setBucketFields(bucket, uid = 1003, txBytes = 5000L, rxBytes = 6000L)
+                }
+                bucketCount++
+                true
+            }
+            summary
+        }
+
+        val result = networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.All)
+
+        assertEquals(setOf(1001, 1002, 1003), result.map { it.uid }.toSet())
+        val shared = result.single { it.uid == 1001 }
+        assertEquals(11L, shared.upload)
+        assertEquals(22L, shared.download)
+        assertEquals(700L, result.single { it.uid == 1002 }.total)
+        assertEquals(11000L, result.single { it.uid == 1003 }.total)
+        assertEquals(emptyList<UsageData>(), networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.None))
+    }
+
+    @Test
+    fun `getAppUsageBreakdown splits one uid by type, direction and state`() = runTest {
+        every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
+            val isMobile = it.invocation.args[0] as Int in DataType.Mobile.queryIndices
+            val summary = mockk<NetworkStats>(relaxed = true)
+            var bucketCount = 0
+            every { summary.hasNextBucket() } answers { bucketCount < 4 }
+            every { summary.getNextBucket(any()) } answers {
+                val bucket = it.invocation.args[0] as NetworkStats.Bucket
+                val scale = if (isMobile) 1L else 10L
+                when (bucketCount) {
+                    0 -> setBucketFields(bucket, uid = 1001, txBytes = 1L * scale, rxBytes = 2L * scale, state = NetworkStats.Bucket.STATE_FOREGROUND)
+                    1 -> setBucketFields(bucket, uid = 1001, txBytes = 100L * scale, rxBytes = 200L * scale)
+                    2 -> setBucketFields(bucket, uid = 1001, txBytes = 100L * scale, rxBytes = 200L * scale)
+                    3 -> setBucketFields(bucket, uid = 1002, txBytes = 7000L, rxBytes = 7000L, state = NetworkStats.Bucket.STATE_FOREGROUND)
+                }
+                bucketCount++
+                true
+            }
+            summary
+        }
+
+        val breakdown = networkUsageManager.getAppUsageBreakdown(1001, 0, 1000)
+
+        assertEquals(true, breakdown.stateKnown)
+        assertEquals(603L, breakdown.usage(DataType.Mobile))
+        assertEquals(6030L, breakdown.usage(DataType.Wifi))
+        assertEquals(6633L, breakdown.usage())
+        assertEquals(2211L, breakdown.usage(direction = DataDirection.Upload))
+        assertEquals(4422L, breakdown.usage(direction = DataDirection.Download))
+        assertEquals(33L, breakdown.usage(state = DataState.Foreground))
+        assertEquals(6600L, breakdown.usage(state = DataState.Background))
+        assertEquals(20L, breakdown.usage(DataType.Wifi, DataDirection.Download, DataState.Foreground))
+        assertEquals(402L, breakdown.usage(DataType.Mobile, DataDirection.Download, DataState.All))
+    }
+
+    @Test
+    fun `getAppUsageBreakdown has no state split for other users`() = runTest {
+        val summary = mockk<NetworkStats>(relaxed = true)
+        every { summary.hasNextBucket() } returns false
+        every { networkStatsManager.querySummary(any(), any(), any(), any()) } returns summary
+        every { networkStatsManager.querySummaryForDevice(any(), any(), any(), any()) } answers {
+            NetworkStats.Bucket().also { setBucketFields(it, uid = 0, txBytes = 30L, rxBytes = 50L) }
+        }
+
+        val breakdown = networkUsageManager.getAppUsageBreakdown(AppManager.UID_OTHER_USERS, 0, 1000)
+
+        assertEquals(false, breakdown.stateKnown)
+        assertEquals(80L, breakdown.usage(DataType.Mobile))
+        assertEquals(60L, breakdown.usage(direction = DataDirection.Upload))
+        assertEquals(50L, breakdown.usage(DataType.Wifi, DataDirection.Download))
+        assertEquals(0L, breakdown.usage(state = DataState.Foreground))
+        assertEquals(0L, breakdown.usage(state = DataState.Background))
     }
 
     @Test
@@ -277,7 +365,7 @@ class NetworkUsageManagerTest {
             var consumed = false
             every { summary.hasNextBucket() } answers { !consumed }
             every { summary.getNextBucket(any()) } answers {
-                val bytes = if (queryIndex == DataType.Mobile.queryIndex) 500L else 50L
+                val bytes = if (queryIndex in DataType.Mobile.queryIndices) 500L else 50L
                 setBucketFields(it.invocation.args[0] as NetworkStats.Bucket, uid = 1001, txBytes = bytes, rxBytes = bytes)
                 consumed = true
                 true
@@ -308,7 +396,15 @@ class NetworkUsageManagerTest {
      * This is necessary because Robolectric's shadow for Bucket doesn't always expose 
      * setters for all fields across all SDK versions.
      */
-    private fun setBucketFields(bucket: NetworkStats.Bucket, uid: Int, txBytes: Long, rxBytes: Long, startTime: Long = 0, endTime: Long = 0) {
+    private fun setBucketFields(
+        bucket: NetworkStats.Bucket,
+        uid: Int,
+        txBytes: Long,
+        rxBytes: Long,
+        startTime: Long = 0,
+        endTime: Long = 0,
+        state: Int = NetworkStats.Bucket.STATE_DEFAULT,
+    ) {
         val fields = NetworkStats.Bucket::class.java.declaredFields
         fields.forEach { field ->
             field.isAccessible = true
@@ -317,6 +413,7 @@ class NetworkUsageManagerTest {
                     "uid", "mUid" -> field.set(bucket, uid)
                     "txBytes", "mTxBytes" -> field.set(bucket, txBytes)
                     "rxBytes", "mRxBytes" -> field.set(bucket, rxBytes)
+                    "state", "mState" -> field.set(bucket, state)
                     "startTimeStamp", "mStartTimeStamp", "mBeginTimeStamp" -> field.set(bucket, startTime)
                     "endTimeStamp", "mEndTimeStamp" -> field.set(bucket, endTime)
                 }

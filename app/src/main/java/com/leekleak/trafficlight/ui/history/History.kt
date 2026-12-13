@@ -1,6 +1,5 @@
 package com.leekleak.trafficlight.ui.history
 
-import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -9,7 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,6 +38,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -108,7 +107,7 @@ import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.DirectionSplit
-import com.leekleak.trafficlight.database.DropdownItem
+import com.leekleak.trafficlight.database.LabelIconProvider
 import com.leekleak.trafficlight.database.TimespanUsage
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
@@ -136,6 +135,7 @@ val imageWidth = 32.dp
 @Composable
 fun History(
     uiState: HistoryUiState,
+    appDetailState: AppDetailUiState,
     refresh: () -> Unit,
     updateDateQuery: (time: LocalDateTime, timespan: Timespan) -> Unit,
     updateQuery: (Int, UsageQuery) -> Unit,
@@ -143,7 +143,9 @@ fun History(
     updateQueries: (UsageQuery, UsageQuery) -> Unit,
     persistFilters: () -> Unit,
     resetFilters: () -> Unit,
-    packageSettingsIntent: suspend (Int) -> Intent?,
+    openAppDetail: (DataUID) -> Unit,
+    updateCustomQuery: (CustomQuery) -> Unit,
+    dismissAppDetail: () -> Unit,
 ) {
     LifecycleResumeEffect(Unit) {
         refresh()
@@ -153,7 +155,6 @@ fun History(
     val totalMaximum = remember(uiState.timespanUsage) {
         uiState.timespanUsage.appUsages.maxOfOrNull { max(it.usage.usage1, it.usage.usage2) } ?: 0
     }
-    var selectedApp by remember { mutableStateOf<AppUsage?>(null) }
     var showFilter by remember { mutableStateOf(false) }
     if (showFilter) HistoryFilter(
         uiState = uiState,
@@ -164,18 +165,13 @@ fun History(
         resetFilters = resetFilters,
     ) { showFilter = false }
 
-    selectedApp?.let { item ->
-        AppDetailSheet(
-            app = item.app,
-            usageQueries = uiState.queries,
-            usage1 = item.usage.usage1,
-            usage2 = item.usage.usage2,
-            maximum = totalMaximum,
-            updateQueries = updateQueries,
-            packageSettingsIntent = packageSettingsIntent,
-            onDismissRequest = { selectedApp = null },
-        )
-    }
+    AppDetailSheet(
+        uiState = appDetailState,
+        usageQueries = uiState.queries,
+        updateQueries = updateQueries,
+        updateCustomQuery = updateCustomQuery,
+        onDismissRequest = dismissAppDetail,
+    )
 
     HazeScaffold(
         title = stringResource(R.string.history),
@@ -242,7 +238,7 @@ fun History(
                     ) {
                         historyAppItems(
                             uiState = uiState,
-                            onSelectApp = { selectedApp = it },
+                            onSelectApp = openAppDetail,
                             totalMaximum = totalMaximum,
                         )
                     }
@@ -276,7 +272,7 @@ fun History(
                 } else {
                     historyAppItems(
                         uiState = uiState,
-                        onSelectApp = { selectedApp = it },
+                        onSelectApp = openAppDetail,
                         totalMaximum = totalMaximum,
                     )
                 }
@@ -448,7 +444,7 @@ private fun HistoryOverviewCard(
 }
 private fun LazyListScope.historyAppItems(
     uiState: HistoryUiState,
-    onSelectApp: (AppUsage) -> Unit,
+    onSelectApp: (DataUID) -> Unit,
     totalMaximum: Long,
 ) {
     items(uiState.timespanUsage.appUsages, key = { it.app.uid }, contentType = { "app" }) { item ->
@@ -457,7 +453,7 @@ private fun LazyListScope.historyAppItems(
             usage1 = item.usage.usage1,
             usage2 = item.usage.usage2,
             maximum = totalMaximum,
-            onClick = { onSelectApp(item) }
+            onClick = { onSelectApp(item.app) }
         ) {
             item.app.GetIcon(Modifier.size(imageWidth))
         }
@@ -503,14 +499,14 @@ private fun LegendIcons(
     ) {
         Icon(
             painter = painterResource(usageQuery.dataType.iconRes),
-            contentDescription = stringResource(usageQuery.dataType.nameRes),
+            contentDescription = stringResource(usageQuery.dataType.labelRes),
             tint = tint
         )
 
         AnimatedVisibility(usageQuery.dataDirection != DataDirection.Bidirectional) {
             Icon(
                 painter = painterResource(usageQuery.dataDirection.iconRes),
-                contentDescription = stringResource(usageQuery.dataDirection.nameRes),
+                contentDescription = stringResource(usageQuery.dataDirection.labelRes),
                 tint = tint
             )
         }
@@ -656,11 +652,9 @@ fun RowScope.HistoryItemSettings(
                 updateQuery(n, query.copy(dataType = it))
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             },
-            text = stringResource(query.dataType.nameRes),
+            selected = query.dataType,
             items = DataType.entries
-        ) {
-            Icon(painterResource(query.dataType.iconRes), null)
-        }
+        )
         FilterDropdownButton(
             n = n,
             enabled = query.dataType != DataType.None,
@@ -668,11 +662,9 @@ fun RowScope.HistoryItemSettings(
                 updateQuery(n, query.copy(dataDirection = it))
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             },
-            text = stringResource(query.dataDirection.nameRes),
+            selected = query.dataDirection,
             items = DataDirection.entries
-        ) {
-            Icon(painterResource(query.dataDirection.iconRes), null)
-        }
+        )
 
         var showAppPicker by remember { mutableStateOf(false) }
         FilterButton(
@@ -807,13 +799,12 @@ private fun FilterButton(
 }
 
 @Composable
-private fun <T : DropdownItem> FilterDropdownButton(
+internal fun <T : LabelIconProvider> FilterDropdownButton(
     n: Int,
     enabled: Boolean,
     onSelect: (item: T) -> Unit,
     items: List<T>,
-    text: String,
-    icon: @Composable (() -> Unit)
+    selected: T,
 ) {
     val scrollState = rememberScrollState()
     var expanded by remember { mutableStateOf(false)}
@@ -826,8 +817,8 @@ private fun <T : DropdownItem> FilterDropdownButton(
             n = n,
             enabled = enabled,
             onClick = {expanded = true},
-            text = text,
-            icon = icon
+            text = stringResource(selected.labelRes),
+            icon = { Icon(painterResource(selected.iconRes), null) }
         )
         DropdownMenu(
             expanded = expanded,
@@ -835,8 +826,12 @@ private fun <T : DropdownItem> FilterDropdownButton(
             shape = MaterialTheme.shapes.medium,
             scrollState = scrollState,
         ) {
-            items.forEach {
-                it.DropdownMenuItem { onSelect(it) }
+            items.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(item.labelRes)) },
+                    onClick = { onSelect(item) },
+                    leadingIcon = { Icon(painterResource(item.iconRes), null) },
+                )
             }
         }
     }
@@ -871,33 +866,6 @@ fun AppItem(
             usage2 = graphUsage2,
             icon = { Box(modifier = Modifier.padding(start = 4.dp)) { icon() } },
         )
-    }
-}
-
-@Composable
-fun LineGraphHeader(usageQueries: Pair<UsageQuery, UsageQuery>) {
-    val context = LocalContext.current
-
-    Column (Modifier.fillMaxWidth()) {
-        Row {
-            if (usageQueries.first.dataType != DataType.None) {
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = usageQueries.first.toString(context),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colorScheme.tertiary
-                )
-            }
-            if (usageQueries.second.dataType != DataType.None) {
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = usageQueries.second.toString(context),
-                    textAlign = TextAlign.End,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colorScheme.tertiary
-                )
-            }
-        }
     }
 }
 
@@ -964,6 +932,7 @@ private fun HistoryPreview() {
     AppTheme {
         History(
             uiState = sampleHistoryUiState(),
+            appDetailState = AppDetailUiState(),
             refresh = {},
             updateDateQuery = { _, _ -> },
             updateQuery = { _, _ -> },
@@ -971,7 +940,9 @@ private fun HistoryPreview() {
             updateQueries = { _, _ -> },
             persistFilters = {},
             resetFilters = {},
-            packageSettingsIntent = { null },
+            openAppDetail = {},
+            updateCustomQuery = {},
+            dismissAppDetail = {},
         )
     }
 }
@@ -982,6 +953,7 @@ private fun HistoryHourPreview() {
     AppTheme {
         History(
             uiState = sampleHourUiState(),
+            appDetailState = AppDetailUiState(),
             refresh = {},
             updateDateQuery = { _, _ -> },
             updateQuery = { _, _ -> },
@@ -989,7 +961,9 @@ private fun HistoryHourPreview() {
             updateQueries = { _, _ -> },
             persistFilters = {},
             resetFilters = {},
-            packageSettingsIntent = { null },
+            openAppDetail = {},
+            updateCustomQuery = {},
+            dismissAppDetail = {},
         )
     }
 }
@@ -1002,6 +976,7 @@ private fun HistoryDirectionalPreview() {
             uiState = sampleHistoryUiState().copy(
                 query2 = UsageQuery(DataType.None),
             ),
+            appDetailState = AppDetailUiState(),
             refresh = {},
             updateDateQuery = { _, _ -> },
             updateQuery = { _, _ -> },
@@ -1009,7 +984,9 @@ private fun HistoryDirectionalPreview() {
             updateQueries = { _, _ -> },
             persistFilters = {},
             resetFilters = {},
-            packageSettingsIntent = { null },
+            openAppDetail = {},
+            updateCustomQuery = {},
+            dismissAppDetail = {},
         )
     }
 }

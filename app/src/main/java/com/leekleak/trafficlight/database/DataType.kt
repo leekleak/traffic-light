@@ -5,12 +5,6 @@ import android.net.NetworkCapabilities
 import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import com.leekleak.core.R
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
 import com.leekleak.trafficlight.model.DataUID
@@ -21,22 +15,18 @@ import com.leekleak.trafficlight.model.DataUID
  *
  */
 enum class DataType(
-    @StringRes val nameRes: Int,
-    @DrawableRes val iconRes: Int,
-    val queryIndex: Int?
-) : DropdownItem {
-    Mobile(R.string.cellular, R.drawable.cellular, NetworkCapabilities.TRANSPORT_CELLULAR),
-    Wifi(R.string.wifi, R.drawable.wifi, NetworkCapabilities.TRANSPORT_WIFI),
-    None(R.string.none, R.drawable.close, null);
-
-    @Composable
-    override fun DropdownMenuItem(onClick: () -> Unit) {
-        DropdownMenuItem(
-            text = { Text(stringResource(nameRes)) },
-            onClick = { onClick() },
-            leadingIcon = { Icon(painterResource(iconRes), null) },
-        )
-    }
+    @StringRes override val labelRes: Int,
+    @DrawableRes override val iconRes: Int,
+    val queryIndices: List<Int>
+) : LabelIconProvider {
+    All(
+        R.string.all_networks,
+        R.drawable.resource_public,
+        listOf(NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.TRANSPORT_WIFI)
+    ),
+    Mobile(R.string.cellular, R.drawable.cellular, listOf(NetworkCapabilities.TRANSPORT_CELLULAR)),
+    Wifi(R.string.wifi, R.drawable.wifi, listOf(NetworkCapabilities.TRANSPORT_WIFI)),
+    None(R.string.none, R.drawable.close, emptyList())
 }
 
 /**
@@ -45,27 +35,31 @@ enum class DataType(
  *
  */
 enum class DataDirection(
-    @StringRes val nameRes: Int,
-    @DrawableRes val iconRes: Int
-) : DropdownItem {
+    @StringRes override val labelRes: Int,
+    @DrawableRes override val iconRes: Int
+) : LabelIconProvider {
     Bidirectional(R.string.bidirectional, R.drawable.mobiledata_arrows),
     Download(R.string.download, R.drawable.arrow_downward_alt),
-    Upload(R.string.upload, R.drawable.arrow_upward_alt);
-
-
-    @Composable
-    override fun DropdownMenuItem(onClick: () -> Unit) {
-        DropdownMenuItem(
-            text = { Text(stringResource(nameRes)) },
-            onClick = { onClick() },
-            leadingIcon = { Icon(painterResource(iconRes), null) },
-        )
-    }
+    Upload(R.string.upload, R.drawable.arrow_upward_alt)
 }
 
-interface DropdownItem {
-    @Composable
-    fun DropdownMenuItem(onClick: () -> Unit)
+/**
+ *
+ * Data State
+ *
+ */
+enum class DataState(
+    @StringRes override val labelRes: Int,
+    @DrawableRes override val iconRes: Int
+) : LabelIconProvider {
+    All(R.string.all_states, R.drawable.select_all),
+    Foreground(R.string.foreground, R.drawable.flip_to_front),
+    Background(R.string.background, R.drawable.flip_to_back)
+}
+
+interface LabelIconProvider {
+    @get:StringRes val labelRes: Int
+    @get:DrawableRes val iconRes: Int
 }
 
 /**
@@ -79,11 +73,11 @@ data class UsageQuery (
     val dataUID: DataUID = allApp
 ) {
     fun toString(context: Context): String {
-        if (dataType == DataType.None) return context.getString(dataType.nameRes)
+        if (dataType == DataType.None) return context.getString(dataType.labelRes)
         val parts = buildList {
-            add(context.getString(dataType.nameRes))
+            add(context.getString(dataType.labelRes))
             if (dataDirection != DataDirection.Bidirectional)
-                add(context.getString(dataDirection.nameRes))
+                add(context.getString(dataDirection.labelRes))
             if (dataUID.uidQuery != null)
                 add(dataUID.getName(context))
         }

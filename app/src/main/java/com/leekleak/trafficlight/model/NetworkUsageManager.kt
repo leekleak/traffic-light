@@ -15,10 +15,13 @@ import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataDirection.Bidirectional
 import com.leekleak.trafficlight.database.DataDirection.Download
 import com.leekleak.trafficlight.database.DataDirection.Upload
+import com.leekleak.trafficlight.database.DataState
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.DirectionSplit
 import com.leekleak.trafficlight.database.TimespanUsage
+import com.leekleak.trafficlight.database.UsageBreakdown
+import com.leekleak.trafficlight.database.UsageCell
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager.Companion.allApp
 import com.leekleak.trafficlight.model.AppManager.Companion.otherUsersApp
@@ -100,9 +103,27 @@ class NetworkUsageManager(
         endStamp: Long,
         subscriberId: String?,
         type: DataType
-    ): List<UsageData> = withContext(Dispatchers.IO) {
-        val queryIndex = type.queryIndex ?: return@withContext listOf()
+    ): List<UsageData> = coroutineScope {
+        type.queryIndices
+            .map { async { getNetworkDataForIndex(startStamp, endStamp, subscriberId, it) } }
+            .awaitAll()
+            .flatten()
+            .groupingBy { it.uid }
+            .reduce { _, total, usage ->
+                total.copy(
+                    upload = total.upload + usage.upload,
+                    download = total.download + usage.download
+                )
+            }
+            .values.toList()
+    }
 
+    private suspend fun getNetworkDataForIndex(
+        startStamp: Long,
+        endStamp: Long,
+        subscriberId: String?,
+        queryIndex: Int
+    ): List<UsageData> = withContext(Dispatchers.IO) {
         val bucketsDeferred = async {
             val result = mutableListOf<UsageData>()
             networkStatsManager.querySummary(queryIndex, subscriberId, startStamp, endStamp).use { summary ->
@@ -157,42 +178,43 @@ class NetworkUsageManager(
         type: DataType,
         uid: Int?
     ): List<UsageData> = withContext(Dispatchers.IO) {
-        val typeQuery = type.queryIndex ?: return@withContext listOf()
         val map = mutableMapOf<LocalDateTime, UsageData>()
-        if (uid != null) {
-            val summary = networkStatsManager.queryDetailsForUid(typeQuery, subscriberId, startStamp, endStamp, uid)
-            while (summary.hasNextBucket()) {
-                val bucket = NetworkStats.Bucket()
-                summary.getNextBucket(bucket)
-                val end = fromTimestamp(bucket.endTimeStamp)
-                val start = fromTimestamp(bucket.startTimeStamp)
+        for (typeQuery in type.queryIndices) {
+            if (uid != null) {
+                val summary = networkStatsManager.queryDetailsForUid(typeQuery, subscriberId, startStamp, endStamp, uid)
+                while (summary.hasNextBucket()) {
+                    val bucket = NetworkStats.Bucket()
+                    summary.getNextBucket(bucket)
+                    val end = fromTimestamp(bucket.endTimeStamp)
+                    val start = fromTimestamp(bucket.startTimeStamp)
 
-                map.merge(start, UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end))
-                { old, new ->
-                    old.copy(
-                        upload = old.upload + new.upload,
-                        download = old.download + new.download
-                    )
-                }
-            }
-            summary.close()
-        } else {
-            val hours2 = 1000 * 60 * 60 * 2L
-            coroutineScope {
-                (startStamp..<endStamp step hours2).map { i ->
-                    async(Dispatchers.IO) {
-                        val bucket = networkStatsManager.querySummaryForDevice(typeQuery, subscriberId, i, i + hours2)
-                        val end = fromTimestamp(bucket.endTimeStamp)
-                        val start = fromTimestamp(bucket.startTimeStamp)
-                        UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end)
+                    map.merge(start, UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end))
+                    { old, new ->
+                        old.copy(
+                            upload = old.upload + new.upload,
+                            download = old.download + new.download
+                        )
                     }
-                }.awaitAll()
-            }.forEach { usage ->
-                map.merge(usage.start, usage) { old, new ->
-                    old.copy(
-                        upload = old.upload + new.upload,
-                        download = old.download + new.download
-                    )
+                }
+                summary.close()
+            } else {
+                val hours2 = 1000 * 60 * 60 * 2L
+                coroutineScope {
+                    (startStamp..<endStamp step hours2).map { i ->
+                        async(Dispatchers.IO) {
+                            val bucket = networkStatsManager.querySummaryForDevice(typeQuery, subscriberId, i, i + hours2)
+                            val end = fromTimestamp(bucket.endTimeStamp)
+                            val start = fromTimestamp(bucket.startTimeStamp)
+                            UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end)
+                        }
+                    }.awaitAll()
+                }.forEach { usage ->
+                    map.merge(usage.start, usage) { old, new ->
+                        old.copy(
+                            upload = old.upload + new.upload,
+                            download = old.download + new.download
+                        )
+                    }
                 }
             }
         }
@@ -247,6 +269,58 @@ class NetworkUsageManager(
                 download = usage2.sumOf { it.download },
             ),
         )
+    }
+
+    suspend fun getAppUsageBreakdown(
+        uid: Int,
+        startStamp: Long,
+        endStamp: Long,
+        subscriberId: String? = null,
+    ): UsageBreakdown = coroutineScope {
+        val cells = listOf(DataType.Mobile, DataType.Wifi).map { type ->
+            async {
+                if (uid == otherUsersApp.uid) {
+                    // Derived from the device total, which carries no foreground/background split
+                    val usage = getNetworkDataForType(startStamp, endStamp, subscriberId, type)
+                        .find { it.uid == uid } ?: UsageData()
+                    mapOf(
+                        UsageCell(type, Upload, null) to usage.upload,
+                        UsageCell(type, Download, null) to usage.download,
+                    )
+                } else {
+                    getStateUsageForUid(uid, startStamp, endStamp, subscriberId, type)
+                }
+            }
+        }.awaitAll()
+        UsageBreakdown(buildMap { cells.forEach(::putAll) })
+    }
+
+    private suspend fun getStateUsageForUid(
+        uid: Int,
+        startStamp: Long,
+        endStamp: Long,
+        subscriberId: String?,
+        type: DataType,
+    ): Map<UsageCell, Long> = withContext(Dispatchers.IO) {
+        val cells = listOf(DataState.Foreground, DataState.Background).flatMap { state ->
+            listOf(UsageCell(type, Upload, state), UsageCell(type, Download, state))
+        }.associateWithTo(mutableMapOf()) { 0L }
+
+        networkStatsManager.querySummary(type.queryIndices.single(), subscriberId, startStamp, endStamp).use { summary ->
+            val bucket = NetworkStats.Bucket()
+            while (summary.hasNextBucket()) {
+                summary.getNextBucket(bucket)
+                if (bucket.uid != uid) continue
+                val state = if (bucket.state == NetworkStats.Bucket.STATE_FOREGROUND) {
+                    DataState.Foreground
+                } else {
+                    DataState.Background
+                }
+                cells.merge(UsageCell(type, Upload, state), bucket.txBytes) { old, new -> old + new }
+                cells.merge(UsageCell(type, Download, state), bucket.rxBytes) { old, new -> old + new }
+            }
+        }
+        cells
     }
 
     suspend fun daysUsage(

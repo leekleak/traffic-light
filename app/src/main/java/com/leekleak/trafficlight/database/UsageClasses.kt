@@ -23,6 +23,30 @@ data class DirectionSplit(
     val download: Long = 0L,
 )
 
+data class UsageCell(
+    val type: DataType,
+    val direction: DataDirection,
+    val state: DataState?,
+)
+
+data class UsageBreakdown(
+    val cells: Map<UsageCell, Long> = emptyMap(),
+) {
+    val stateKnown: Boolean
+        get() = cells.keys.none { it.state == null }
+
+    fun usage(
+        type: DataType = DataType.All,
+        direction: DataDirection = DataDirection.Bidirectional,
+        state: DataState = DataState.All,
+    ): Long = cells.entries.sumOf { [cell, bytes] ->
+        val matches = (type == DataType.All || cell.type == type) &&
+            (direction == DataDirection.Bidirectional || cell.direction == direction) &&
+            (state == DataState.All || cell.state == state)
+        if (matches) bytes else 0L
+    }
+}
+
 data class TimespanUsage(
     val totalUsage: AppUsage = AppUsage(allApp, DayUsage()),
     val split1: DirectionSplit = DirectionSplit(),

@@ -51,6 +51,7 @@ import com.leekleak.iperf.TcpIntervalResult
 import com.leekleak.iperf.UdpIntervalResult
 import com.leekleak.iperf.UnknownEvent
 import com.leekleak.core.ui.components.BackAction
+import com.leekleak.core.ui.components.DetailRow
 import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.navigation.Navigator
 import com.leekleak.core.ui.theme.LocalSizeMetric
@@ -561,8 +562,8 @@ private fun EndEventCard(data: EndData) {
                 color = MaterialTheme.colorScheme.onSurface
             )
             DetailRow(
-                stringResource(R.string.host_cpu),
-                stringResource(
+                label = stringResource(R.string.host_cpu),
+                value = stringResource(
                     R.string.cpu_usage,
                     String.format(Locale.US, "%.1f", cpu.hostTotal),
                     String.format(Locale.US, "%.1f", cpu.hostUser),
@@ -570,8 +571,8 @@ private fun EndEventCard(data: EndData) {
                 ),
             )
             DetailRow(
-                stringResource(R.string.remote_cpu),
-                stringResource(
+                label = stringResource(R.string.remote_cpu),
+                value = stringResource(
                     R.string.cpu_usage,
                     String.format(Locale.US, "%.1f", cpu.remoteTotal),
                     String.format(Locale.US, "%.1f", cpu.remoteUser),
@@ -675,27 +676,6 @@ private fun UnknownEventCard(event: UnknownEvent) {
         label = "${stringResource(R.string.unknown)}: ${event.event}",
         value = event.data.toAnnotatedString()
     )
-}
-
-
-@Composable
-private fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
 }
 
 private fun formatInterval(start: Double, end: Double): String {

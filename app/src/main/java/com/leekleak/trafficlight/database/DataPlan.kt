@@ -180,7 +180,7 @@ data class DataPlan(
             plan = plan.copy(mainStartStamp = currentStart, mainExpiryStamp = currentEnd)
         }
 
-        val usageBuckets = networkUsageManager.queryDetails(DataType.Mobile.queryIndex!!, plan.decryptedID, plan.lastUpdateStamp, now)
+        val usageBuckets = networkUsageManager.queryDetails(DataType.Mobile.queryIndices.single(), plan.decryptedID, plan.lastUpdateStamp, now)
 
         var bestEnd = plan.lastUpdateStamp
         while (usageBuckets.hasNextBucket()) {

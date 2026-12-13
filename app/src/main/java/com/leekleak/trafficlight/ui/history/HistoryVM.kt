@@ -1,7 +1,5 @@
 package com.leekleak.trafficlight.ui.history
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.annotation.IntRange
 import androidx.appstate.transform.transform
 import androidx.compose.runtime.LaunchedEffect
@@ -11,7 +9,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.leekleak.core.util.toTimestamp
@@ -280,15 +277,6 @@ class HistoryVM(
                 dateParams = it.dateParams.copy(timespan = savedTimespan),
             )
         }
-    }
-
-    suspend fun packageSettingsIntent(uid: Int): Intent? {
-        val app = appManager.getAppForUID(uid)
-        if (app.packageName.isEmpty()) return null
-        return Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            "package:${app.packageName}".toUri()
-        )
     }
 }
 

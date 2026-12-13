@@ -156,6 +156,10 @@ class AppManager(context: Context) {
         return getAllApps().plus(specialApps).find { it.uid == uid } ?: DataUIDService(uid = uid)
     }
 
+    suspend fun getLaunchIntent(packageName: String): Intent? = withContext(Dispatchers.IO) {
+        packageManager.getLaunchIntentForPackage(packageName)
+    }
+
     companion object {
         val allApp = DataUIDSpecial(
             uid = UID_ALL,
