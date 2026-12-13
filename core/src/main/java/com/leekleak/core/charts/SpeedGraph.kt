@@ -37,6 +37,7 @@ fun SpeedGraph(
     fillAlpha: Float = 1f,
     tags: List<SpeedGraphTag> = emptyList(),
     sideBorder: Boolean = false,
+    alignRight: Boolean = false,
 ) {
     val valueColor = colorScheme.onSurface
     val textMeasurer = rememberTextMeasurer()
@@ -58,13 +59,14 @@ fun SpeedGraph(
         if (activeData.size < 2 || maximum <= 0f) return@Canvas
         val normalizedData = activeData.map { it * size.height / maximum }
 
+        val indexOffset = if (alignRight) width - normalizedData.lastIndex else 0
         val points = normalizedData.indices.map { i ->
-            Offset(i.toFloat() * size.width / width, size.height - normalizedData[i])
+            Offset((i + indexOffset).toFloat() * size.width / width, size.height - normalizedData[i])
         }
         val tangents = monotoneTangents(points)
 
         val path = Path().apply {
-            moveTo(0f, size.height)
+            moveTo(points.first().x, size.height)
             lineTo(points.first().x, points.first().y)
 
             for (i in 0 until points.lastIndex) {
@@ -95,8 +97,8 @@ fun SpeedGraph(
         if (sideBorder) {
             val border = Path().apply {
                 if (size.height - points.first().y > dotRadius) {
-                    moveTo(-1f, points.first().y)
-                    lineTo(-1f, size.height)
+                    moveTo(points.first().x - 1f, points.first().y)
+                    lineTo(points.first().x - 1f, size.height)
                 }
                 if (size.height - points.last().y > dotRadius) {
                     moveTo(size.width+1, points.last().y)

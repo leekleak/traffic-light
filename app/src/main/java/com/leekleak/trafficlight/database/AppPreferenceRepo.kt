@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -63,6 +64,22 @@ class AppPreferenceRepo (
     val overlay: Flow<Boolean> = data.map { it[OVERLAY] ?: false }.distinctUntilChanged()
     suspend fun setOverlay(value: Boolean) = dataStore.edit { it[OVERLAY] = value }
 
+    val overlayPosition: Flow<Pair<Int, Int>?> = data
+        .map { prefs ->
+            val x = prefs[OVERLAY_X]
+            val y = prefs[OVERLAY_Y]
+            if (x != null && y != null) x to y else null
+        }
+        .distinctUntilChanged()
+    suspend fun setOverlayPosition(x: Int, y: Int) = dataStore.edit {
+        it[OVERLAY_X] = x
+        it[OVERLAY_Y] = y
+    }
+    suspend fun resetOverlayPosition() = dataStore.edit {
+        it.remove(OVERLAY_X)
+        it.remove(OVERLAY_Y)
+    }
+
     val speedThreshold: Flow<Boolean> = data.map { it[SPEED_THRESHOLD] ?: false }.distinctUntilChanged()
     suspend fun setSpeedThreshold(value: Boolean) = dataStore.edit { it[SPEED_THRESHOLD] = value }
 
@@ -99,6 +116,8 @@ class AppPreferenceRepo (
         private val NOTIFICATION_TYPE = stringPreferencesKey("notification_type")
         private val NOTIFICATION_ACCENT = stringPreferencesKey("notification_accent")
         private val OVERLAY = booleanPreferencesKey("overlay")
+        private val OVERLAY_X = intPreferencesKey("overlay_x")
+        private val OVERLAY_Y = intPreferencesKey("overlay_y")
         private val MODE_AOD = booleanPreferencesKey("mode_aod")
         private val SPEED_BITS = booleanPreferencesKey("speed_bits")
         private val FORCE_FALLBACK = booleanPreferencesKey("force_fallback")

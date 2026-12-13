@@ -48,6 +48,10 @@ class OverlayScreenVM(
         }
     }
 
+    fun resetOverlayPosition() {
+        viewModelScope.launch { appPreferenceRepo.resetOverlayPosition() }
+    }
+
     fun onOverlayPermissionChanged(granted: Boolean) {
         if (!granted) {
             expectingPermission.value = false

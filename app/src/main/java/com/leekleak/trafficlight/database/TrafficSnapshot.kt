@@ -11,12 +11,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 
 class TrafficSnapshotManager(
     private val appPreferenceRepo: AppPreferenceRepo,
@@ -94,6 +98,38 @@ class TrafficSnapshotManager(
             }
         } else {
             regularUpdateSnapshot()
+        }
+    }
+
+    /**
+     * Emits the traffic delta roughly once a second.
+     *
+     * If network speed is changing rapidly, the extra wait self-calibrates the refresh timing
+     * to match the timing of the TrafficStats API updates.
+     *
+     * If network speed is not changing rapidly (i.e. it's zero)
+     * it's quite likely that the next tick will also be zero, so we ignore that and
+     * simply sleep for 1 second
+     *
+     * Generally though, the system updates the counter once a second, so 100ms wait hits
+     * pretty much all the time, except when it's gone out of sync.
+     */
+    fun speedFlow(): Flow<TrafficSnapshot> = flow {
+        var lastSnapshot: TrafficSnapshot
+        var currentSnapshot = getTrafficSnapshot()
+
+        while (true) {
+            lastSnapshot = currentSnapshot
+            currentSnapshot = getTrafficSnapshot()
+
+            if (lastSnapshot.total == currentSnapshot.total) {
+                Timber.i("Waiting for traffic counter update")
+                delay(100.milliseconds)
+                currentSnapshot = getTrafficSnapshot()
+            }
+
+            emit(currentSnapshot - lastSnapshot)
+            delay(900.milliseconds)
         }
     }
 

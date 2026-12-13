@@ -9,6 +9,8 @@ import androidx.compose.ui.res.stringResource
 import com.leekleak.core.R
 import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.HazeScaffold
+import com.leekleak.core.ui.components.SettingsCategoryColumn
+import com.leekleak.core.ui.components.preference.Preference
 import com.leekleak.core.ui.components.preference.SwitchPreference
 import com.leekleak.core.ui.navigation.Navigator
 
@@ -17,6 +19,7 @@ fun OverlayScreen(
     navigator: Navigator,
     uiState: OverlayUiState,
     setOverlay: (Boolean, Activity?) -> Unit,
+    resetOverlayPosition: () -> Unit,
     onOverlayPermissionChanged: (Boolean) -> Unit,
 ) {
     val activity = LocalActivity.current
@@ -30,11 +33,18 @@ fun OverlayScreen(
         backAction = BackAction.Normal(navigator),
         verticalArrangement = Arrangement.Top
     ) {
-        SwitchPreference(
-            title = stringResource(R.string.overlay),
-            icon = R.drawable.picture_in_picture,
-            value = uiState.overlay && uiState.overlayPermission,
-            onValueChanged = { enabled -> setOverlay(enabled, activity) },
-        )
+        SettingsCategoryColumn {
+            SwitchPreference(
+                title = stringResource(R.string.overlay),
+                icon = R.drawable.picture_in_picture,
+                value = uiState.overlay && uiState.overlayPermission,
+                onValueChanged = { enabled -> setOverlay(enabled, activity) },
+            )
+            Preference(
+                title = stringResource(R.string.reset_position),
+                icon = R.drawable.reset_wrench,
+                onClick = resetOverlayPosition,
+            )
+        }
     }
 }

@@ -26,12 +26,10 @@ import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.NetworkUsageManager
 import com.leekleak.trafficlight.ui.tools.notification.NotificationAccent
 import com.leekleak.trafficlight.ui.tools.notification.SpeedNotificationType
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.InjectedParam
 import timber.log.Timber
 import java.time.LocalDate
-import kotlin.time.Duration.Companion.milliseconds
 
 class SpeedNotification(
     @InjectedParam serviceScope: LifecycleCoroutineScope,
@@ -104,30 +102,8 @@ class SpeedNotification(
     override fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
-            var lastSnapshot: TrafficSnapshot
-            var currentSnapshot = trafficSnapshotManager.getTrafficSnapshot()
-
-            while (true) {
+            trafficSnapshotManager.speedFlow().collect { snapshot ->
                 Timber.i("Updating notification")
-                lastSnapshot = currentSnapshot
-                currentSnapshot = trafficSnapshotManager.getTrafficSnapshot()
-
-                /**
-                 * If network speed is changing rapidly, we use this while loop to self-calibrate
-                 * the refresh timing to match the timing of the TrafficStats API updates.
-                 *
-                 * If network speed is not changing rapidly (i.e. it's zero)
-                 * it's quite likely that the next tick will also be zero, so we ignore that and
-                 * simply sleep for 1 second
-                 *
-                 * Generally though, the system updates the counter once a second, so 100ms wait hits
-                 * pretty much all the time, except when it's gone out of sync.
-                 */
-                if (lastSnapshot.total == currentSnapshot.total) {
-                    Timber.i("Waiting for notification update")
-                    delay(100.milliseconds)
-                    currentSnapshot = trafficSnapshotManager.getTrafficSnapshot()
-                }
 
                 if (updateCounter >= DATA_UPDATE_FREQ) {
                     updateTodayUsage()
@@ -136,10 +112,9 @@ class SpeedNotification(
                     updateCounter++
                 }
 
-                speedSnapshot = (currentSnapshot - lastSnapshot)
+                speedSnapshot = snapshot
 
                 updateNotification()
-                delay(900.milliseconds)
             }
         }
 

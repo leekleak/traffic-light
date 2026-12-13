@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 dataPlanManager.activePlansWithNotifications
                     .combine(appPreferenceRepo.notification) { _, _ -> }
+                    .combine(appPreferenceRepo.overlay) { _, _ -> }
                     .collect { NotificationService.startService(applicationContext) }
             }
         }
