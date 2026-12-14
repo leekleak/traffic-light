@@ -1,4 +1,4 @@
-package com.leekleak.core.ui.components
+package com.leekleak.trafficlight.ui.tools.notification
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -83,6 +83,7 @@ private fun compactSpeed(speed: DataSize, inBits: Boolean, metric: Boolean): Str
 @Composable
 fun LiveNotificationPreview(
     modifier: Modifier = Modifier,
+    accent: NotificationAccent,
     speed: DataSize = PreviewSpeed,
     inBits: Boolean = LocalSpeedInBits.current,
 ) {
@@ -95,7 +96,7 @@ fun LiveNotificationPreview(
         modifier = modifier
             .padding(top = 12.dp) // off-center as the visual centered is pulled down by the help icon
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .background(accent.color())
             .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -105,13 +106,13 @@ fun LiveNotificationPreview(
                 .size(42.dp),
             painter = painterResource(R.drawable.mobiledata_arrows),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = accent.onColor(),
         )
         Text(
             text = text,
             fontFamily = font,
             fontSize = 26.dp.toSp,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = accent.onColor(),
         )
     }
 }

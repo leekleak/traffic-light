@@ -34,13 +34,6 @@ enum class SpeedNotificationType {
     Live
 }
 
-enum class NotificationAccent {
-    Default,
-    Primary,
-    Secondary,
-    Tertiary
-}
-
 class NotificationScreenVM(
     private val appPreferenceRepo: AppPreferenceRepo,
     dataPlanManager: DataPlanManager,

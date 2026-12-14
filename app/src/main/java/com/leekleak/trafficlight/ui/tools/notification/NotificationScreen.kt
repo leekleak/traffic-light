@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,13 +63,10 @@ import com.leekleak.core.ui.components.BackAction
 import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.InfoCard
-import com.leekleak.core.ui.components.LiveNotificationPreview
 import com.leekleak.core.ui.components.NotificationWarningDialog
 import com.leekleak.core.ui.components.ScreenPreview
-import com.leekleak.core.ui.components.SeparateSpeedIconPreview
 import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.ui.components.SlideAnimatedVisibility
-import com.leekleak.core.ui.components.SpeedIconPreview
 import com.leekleak.core.ui.components.gridItemShape
 import com.leekleak.core.ui.components.preference.NavigatePreference
 import com.leekleak.core.ui.components.preference.SwitchPreference
@@ -106,6 +102,7 @@ fun NotificationScreen(
                 selected = uiState.notificationType,
                 onSelect = setNotificationType,
                 enabled = notificationsEnabled,
+                accent = uiState.notificationAccent
             )
         }
         NotificationAppearanceSettings(
@@ -291,12 +288,13 @@ private fun RowScope.NotificationAccentButton(
     Box(
         modifier = Modifier.weight(1f)
             .height(52.dp)
+            .clip(shape)
             .border(
                 width = 1.5.dp,
                 color = borderColor,
                 shape = shape
             )
-            .background(color.color(), shape = shape)
+            .background(color.color())
             .semantics {
                 if (color != NotificationAccent.Default) contentDescription = label
             }
@@ -339,32 +337,6 @@ private fun RowScope.NotificationAccentButton(
 }
 
 @Composable
-private fun NotificationAccent.label(): String = stringResource(
-    when (this) {
-        NotificationAccent.Primary -> R.string.primary
-        NotificationAccent.Secondary -> R.string.secondary
-        NotificationAccent.Tertiary -> R.string.tertiary
-        NotificationAccent.Default -> R.string.default_accent
-    }
-)
-
-@Composable
-private fun NotificationAccent.color(): Color = when (this) {
-    NotificationAccent.Primary -> MaterialTheme.colorScheme.primaryContainer
-    NotificationAccent.Secondary -> MaterialTheme.colorScheme.secondaryContainer
-    NotificationAccent.Tertiary -> MaterialTheme.colorScheme.tertiaryContainer
-    NotificationAccent.Default -> MaterialTheme.colorScheme.surface
-}
-
-@Composable
-private fun NotificationAccent.onColor(): Color = when (this) {
-    NotificationAccent.Primary -> MaterialTheme.colorScheme.onPrimaryContainer
-    NotificationAccent.Secondary -> MaterialTheme.colorScheme.onSecondaryContainer
-    NotificationAccent.Tertiary -> MaterialTheme.colorScheme.onTertiaryContainer
-    NotificationAccent.Default -> MaterialTheme.colorScheme.onSurface
-}
-
-@Composable
 fun highIconButtonColors(): IconButtonColors {
     return IconButtonDefaults.iconButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -379,6 +351,7 @@ private fun NotificationTypeSelector(
     selected: SpeedNotificationType,
     onSelect: (SpeedNotificationType) -> Unit,
     enabled: Boolean,
+    accent: NotificationAccent,
 ) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -420,7 +393,7 @@ private fun NotificationTypeSelector(
             pageSize = PageSize.Fill,
             userScrollEnabled = enabled,
         ) { page ->
-            NotificationTypeCard(type = types[page])
+            NotificationTypeCard(type = types[page], accent = accent)
         }
         val type = types[pagerState.currentPage]
         Row(
@@ -477,6 +450,7 @@ private fun NotificationTypeSelector(
 @Composable
 private fun NotificationTypeCard(
     type: SpeedNotificationType,
+    accent: NotificationAccent,
 ) {
     Box(
         modifier = Modifier.fillMaxWidth().height(92.dp + 32.dp * 2),
@@ -487,7 +461,7 @@ private fun NotificationTypeCard(
             SpeedNotificationType.Split -> SeparateSpeedIconPreview(Modifier.size(92.dp))
             SpeedNotificationType.Live -> {
                 LiveNotificationHelpButton(Modifier.align(Alignment.TopEnd))
-                LiveNotificationPreview()
+                LiveNotificationPreview(accent = accent)
             }
         }
     }
