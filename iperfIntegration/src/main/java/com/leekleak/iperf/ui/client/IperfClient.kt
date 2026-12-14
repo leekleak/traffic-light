@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
@@ -67,6 +68,7 @@ import com.leekleak.core.charts.SpeedGraph
 import com.leekleak.core.ui.components.CategoryTitleSmallText
 import com.leekleak.core.ui.components.FancyDialog
 import com.leekleak.core.ui.components.SearchField
+import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.components.rememberSyncedIntInput
 import com.leekleak.core.ui.navigation.Navigator
@@ -166,6 +168,7 @@ fun ClientScreen(
         Button(
             modifier = Modifier
                 .padding(top = 4.dp)
+                .heightIn(min = 48.dp)
                 .align(Alignment.TopCenter),
             shape = MaterialTheme.shapes.medium,
             onClick = {
@@ -313,65 +316,66 @@ private fun EntrySelectorComponent(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Spacer(Modifier)
-        entries.forEach {
-            var showDropdown by remember { mutableStateOf(false) }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .card(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .combinedClickable(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            selectEntry(it)
-                            onDismissRequest()
-                        },
-                        onLongClick = {
-                            showDropdown = true
-                        }
-                    )
-                    .padding(vertical = 8.dp, horizontal = 12.dp)
-            ) {
-                Text(text = it.name)
-                Text(text = it.ip + ":" + it.port)
-                DropdownMenu(
-                    expanded = showDropdown,
-                    onDismissRequest = {showDropdown = false},
-                    shape = MaterialTheme.shapes.medium,
+        SettingsCategoryColumn {
+            entries.forEach {
+                var showDropdown by remember { mutableStateOf(false) }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .card(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .combinedClickable(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                selectEntry(it)
+                                onDismissRequest()
+                            },
+                            onLongClick = {
+                                showDropdown = true
+                            }
+                        )
+                        .padding(vertical = 8.dp, horizontal = 12.dp)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.edit)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.edit), null) },
-                        onClick = {
-                            showDropdown = false
-                            setShowEntryEdit(it)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.delete)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.deleted), null) },
-                        onClick = {
-                            showDropdown = false
-                            setShowEntryDeletion(it)
-                        }
-                    )
+                    Text(text = it.name)
+                    Text(text = it.ip + ":" + it.port)
+                    DropdownMenu(
+                        expanded = showDropdown,
+                        onDismissRequest = { showDropdown = false },
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.edit), null) },
+                            onClick = {
+                                showDropdown = false
+                                setShowEntryEdit(it)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.deleted), null) },
+                            onClick = {
+                                showDropdown = false
+                                setShowEntryDeletion(it)
+                            }
+                        )
+                    }
                 }
             }
-
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .card(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    setShowEntryCreator()
-                })
-                .padding(vertical = 8.dp, horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(painterResource(R.drawable.add), null)
-            Text(stringResource(R.string.add_server))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .card(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        setShowEntryCreator()
+                    })
+                    .padding(vertical = 8.dp, horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(painterResource(R.drawable.add), null)
+                Text(stringResource(R.string.add_server))
+            }
         }
     }
 }
