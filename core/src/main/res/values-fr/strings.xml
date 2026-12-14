@@ -55,7 +55,7 @@
     <string name="day">Jour</string>
     <string name="time">Heure</string>
     <string name="length">Durée</string>
-    <string name="days">jours</string>
+    <string name="days">Jours</string>
     <string name="tethering">Point d\'accès mobile</string>
     <string name="removed_apps">Applications supprimées</string>
     <string name="prediction">Prédiction</string>
@@ -214,4 +214,17 @@
     <string name="hour_graph">Graphique horaire</string>
     <string name="graph">Graphique</string>
     <string name="day_graph">Graphique journalier</string>
+    <string name="step_of">%1$d sur %2$d</string>
+    <string name="date">Date</string>
+    <string name="n_days">jours</string>
+    <string name="go_forward">Avancer</string>
+    <string name="hours">Heures</string>
+    <string name="expires_on">Expire le :\n%1$s</string>
+    <string name="months">Mois</string>
+    <string name="weeks">Semaines</string>
+    <string name="reset_position">Réinitialisation de la position</string>
+    <string name="foreground">Avant plan</string>
+    <string name="all_states">Tous les états</string>
+    <string name="all_networks">Tous les réseaux</string>
+    <string name="custom_query">Recherche personnalisée</string>
 </resources>
