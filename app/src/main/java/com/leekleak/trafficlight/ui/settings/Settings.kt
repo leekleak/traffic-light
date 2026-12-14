@@ -51,7 +51,6 @@ fun Settings(
 ) {
     HazeScaffold(
         title = stringResource(R.string.settings),
-        verticalArrangement = Arrangement.Top,
         backAction = BackAction.Normal(navigator),
     ) {
         BasesSettings(uiState, setSpeedMetric, setSizeMetric)

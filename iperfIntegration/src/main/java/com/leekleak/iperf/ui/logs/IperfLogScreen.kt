@@ -58,6 +58,7 @@ import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.ui.theme.LocalSpeedMetric
 import com.leekleak.core.ui.theme.card
 import com.leekleak.core.ui.components.CategoryTitleSmallText
+import com.leekleak.core.ui.components.SettingsCategoryColumn
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.toAnnotatedString
 import java.util.Locale
@@ -424,73 +425,75 @@ private fun StartEventCard(data: StartData) {
     val speedMetric = LocalSpeedMetric.current
 
     CategoryTitleSmallText(stringResource(R.string.test_configuration))
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .card()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val connecting = data.connectingTo
-            val accepted = data.acceptedConnection
-            val serverHostPort = when {
-                connecting != null -> "${connecting.host}:${connecting.port}"
-                accepted != null -> "${accepted.host}:${accepted.port}"
-                else -> null
-            }
-            serverHostPort?.let {
-                DetailRow(label = stringResource(R.string.server_address), value = it)
-            }
-            DetailRow(label = stringResource(R.string.protocol), value = data.testStart.protocol.uppercase())
-            data.testStart.numStreams?.let {
+    SettingsCategoryColumn {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .card()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DetailRow(
-                    label = stringResource(R.string.parallel_streams),
-                    value = pluralStringResource(R.plurals.parallel_streams_count, it, it)
+                    label = stringResource(R.string.protocol),
+                    value = data.testStart.protocol.uppercase()
                 )
-            }
-            val directionText = when {
-                data.testStart.bidir == 1 -> stringResource(R.string.bidirectional)
-                data.testStart.reverse == 1 -> stringResource(R.string.download)
-                else -> stringResource(R.string.upload)
-            }
-            DetailRow(label = stringResource(R.string.direction), value = directionText)
-            data.testStart.duration?.let {
-                DetailRow(label = stringResource(R.string.time), value = "${it.toInt()} s")
-            }
-            data.testStart.blksize?.let {
-                DetailRow(label = stringResource(R.string.block_sizes), value = DataSize(it).toString(speed = false, metric = sizeMetric))
-            }
-            data.testStart.targetBitrate?.let {
-                if (it > 0) {
-                    val bps = (it / 8.0).toLong()
-                    DetailRow(label = stringResource(R.string.bandwidth), value = DataSize(bps).toString(speed = true, inBits = true, metric = speedMetric))
+                data.testStart.numStreams?.let {
+                    DetailRow(
+                        label = stringResource(R.string.parallel_streams),
+                        value = pluralStringResource(R.plurals.parallel_streams_count, it, it)
+                    )
                 }
-            }
-            data.version?.let {
-                DetailRow(label = stringResource(R.string.version), value = it)
-            }
-            data.timestamp?.time?.let {
-                DetailRow(label = stringResource(R.string.time), value = it)
+                val directionText = when {
+                    data.testStart.bidir == 1 -> stringResource(R.string.bidirectional)
+                    data.testStart.reverse == 1 -> stringResource(R.string.download)
+                    else -> stringResource(R.string.upload)
+                }
+                DetailRow(label = stringResource(R.string.direction), value = directionText)
+                data.testStart.duration?.let {
+                    DetailRow(label = stringResource(R.string.time), value = "${it.toInt()} s")
+                }
+                data.testStart.blksize?.let {
+                    DetailRow(
+                        label = stringResource(R.string.block_sizes),
+                        value = DataSize(it).toString(speed = false, metric = sizeMetric)
+                    )
+                }
+                data.testStart.targetBitrate?.let {
+                    if (it > 0) {
+                        val bps = (it / 8.0).toLong()
+                        DetailRow(
+                            label = stringResource(R.string.bandwidth),
+                            value = DataSize(bps).toString(
+                                speed = true,
+                                inBits = true,
+                                metric = speedMetric
+                            )
+                        )
+                    }
+                }
+                data.version?.let {
+                    DetailRow(label = stringResource(R.string.version), value = it)
+                }
             }
         }
-    }
-    data.connected.forEach { socket ->
-        BasicCard(
-            label = stringResource(R.string.socket_id, socket.socket),
-            value = buildAnnotatedString {
-                append("${socket.localHost}:")
-                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                    append("${socket.localPort}")
-                }
-                append(" ➔ ")
-                append("${socket.remoteHost}:")
-                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                    append("${socket.remotePort}")
-                }
-            },
-            subtitleStyle = MaterialTheme.typography.bodySmall
-        )
+        data.connected.forEach { socket ->
+            BasicCard(
+                label = stringResource(R.string.socket_id, socket.socket),
+                value = buildAnnotatedString {
+                    append("${socket.localHost}:")
+                    withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append("${socket.localPort}")
+                    }
+                    append(" ➔ ")
+                    append("${socket.remoteHost}:")
+                    withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append("${socket.remotePort}")
+                    }
+                },
+                subtitleStyle = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 }
 
@@ -501,84 +504,84 @@ private fun EndEventCard(data: EndData) {
 
     if (data.sumSent == null) return
     CategoryTitleSmallText(stringResource(R.string.test_end))
-    data.sumSent.let { sent ->
-        StatBlock(
-            title = stringResource(R.string.sender),
-            bytes = sent.bytes,
-            bitsPerSecond = sent.bitsPerSecond,
-            retransmits = sent.retransmits,
-            sizeMetric = sizeMetric,
-            speedMetric = speedMetric
-        )
-    }
-    data.sumReceived?.let { rcvd ->
-        StatBlock(
-            title = stringResource(R.string.receiver),
-            bytes = rcvd.bytes,
-            bitsPerSecond = rcvd.bitsPerSecond,
-            retransmits = null,
-            sizeMetric = sizeMetric,
-            speedMetric = speedMetric
-        )
-    }
-    data.sum?.let { udpSum ->
-        UdpStatBlock(
-            title = stringResource(R.string.aggregate_stats),
-            sum = udpSum,
-            sizeMetric = sizeMetric,
-            speedMetric = speedMetric
-        )
-    }
-
-    if (data.senderTcpCongestion != null || data.receiverTcpCongestion != null) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .card()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            DetailRow(
-                label = stringResource(R.string.congestion_control),
-                value = listOfNotNull(
-                    data.senderTcpCongestion,
-                    data.receiverTcpCongestion
-                ).joinToString(" / ")
+    SettingsCategoryColumn {
+        data.sumSent.let { sent ->
+            StatBlock(
+                title = stringResource(R.string.sender),
+                bytes = sent.bytes,
+                bitsPerSecond = sent.bitsPerSecond,
+                retransmits = sent.retransmits,
+                sizeMetric = sizeMetric,
+                speedMetric = speedMetric
             )
         }
-    }
-    data.cpuUtilizationPercent?.let { cpu ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .card()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.cpu_utilization),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+        data.sumReceived?.let { rcvd ->
+            StatBlock(
+                title = stringResource(R.string.receiver),
+                bytes = rcvd.bytes,
+                bitsPerSecond = rcvd.bitsPerSecond,
+                retransmits = null,
+                sizeMetric = sizeMetric,
+                speedMetric = speedMetric
             )
-            DetailRow(
-                label = stringResource(R.string.host_cpu),
-                value = stringResource(
-                    R.string.cpu_usage,
-                    String.format(Locale.US, "%.1f", cpu.hostTotal),
-                    String.format(Locale.US, "%.1f", cpu.hostUser),
-                    String.format(Locale.US, "%.1f", cpu.hostSystem)
-                ),
+        }
+        data.sum?.let { udpSum ->
+            UdpStatBlock(
+                title = stringResource(R.string.aggregate_stats),
+                sum = udpSum,
+                sizeMetric = sizeMetric,
+                speedMetric = speedMetric
             )
-            DetailRow(
-                label = stringResource(R.string.remote_cpu),
-                value = stringResource(
-                    R.string.cpu_usage,
-                    String.format(Locale.US, "%.1f", cpu.remoteTotal),
-                    String.format(Locale.US, "%.1f", cpu.remoteUser),
-                    String.format(Locale.US, "%.1f", cpu.remoteSystem)
-                ),
-            )
+        }
+
+        if (data.senderTcpCongestion != null || data.receiverTcpCongestion != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .card()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                DetailRow(
+                    label = stringResource(R.string.congestion_control),
+                    value = listOfNotNull(
+                        data.senderTcpCongestion,
+                        data.receiverTcpCongestion
+                    ).joinToString(" / ")
+                )
+            }
+        }
+        data.cpuUtilizationPercent?.let { cpu ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .card()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.cpu_utilization),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                DetailRow(
+                    label = stringResource(R.string.host_cpu),
+                    value = stringResource(
+                        R.string.cpu_usage,
+                        String.format(Locale.US, "%.1f", cpu.hostTotal),
+                    ),
+                )
+                DetailRow(
+                    label = stringResource(R.string.remote_cpu),
+                    value = stringResource(
+                        R.string.cpu_usage,
+                        String.format(Locale.US, "%.1f", cpu.remoteTotal),
+                        String.format(Locale.US, "%.1f", cpu.remoteUser),
+                        String.format(Locale.US, "%.1f", cpu.remoteSystem)
+                    ),
+                )
+            }
         }
     }
 }

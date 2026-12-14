@@ -2,7 +2,6 @@ package com.leekleak.trafficlight.ui.tools.overlay
 
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
@@ -31,7 +30,6 @@ fun OverlayScreen(
     HazeScaffold(
         title = stringResource(R.string.overlay),
         backAction = BackAction.Normal(navigator),
-        verticalArrangement = Arrangement.Top
     ) {
         SettingsCategoryColumn {
             SwitchPreference(

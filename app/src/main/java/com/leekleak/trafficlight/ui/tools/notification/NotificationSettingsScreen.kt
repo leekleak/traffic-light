@@ -43,7 +43,6 @@ fun NotificationSettingsScreen(
     HazeScaffold(
         title = stringResource(R.string.advanced_settings),
         backAction = BackAction.Normal(navigator),
-        verticalArrangement = Arrangement.Top
     ) {
         BehaviorSettings(
             uiState = uiState,

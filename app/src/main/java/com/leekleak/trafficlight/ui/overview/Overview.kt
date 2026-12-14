@@ -98,6 +98,7 @@ fun Overview(
         title = stringResource(R.string.overview),
         applyPadding = false,
         backAction = BackAction.None,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         extraPadding = LocalNavigationBarPadding.current,
         actions = {
             IconButton(

@@ -90,7 +90,6 @@ fun NotificationScreen(
     HazeScaffold(
         title = stringResource(R.string.notification),
         backAction = BackAction.Normal(navigator),
-        verticalArrangement = Arrangement.Top
     ) {
         val notificationsEnabled = uiState.notification && uiState.notificationPermission
         Column(

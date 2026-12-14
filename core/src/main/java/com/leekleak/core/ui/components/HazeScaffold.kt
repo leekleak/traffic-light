@@ -86,7 +86,7 @@ fun HazeScaffold(
     showTitle: Boolean = true,
     applyPadding: Boolean = scrollState != null,
     extraPadding: PaddingValues = PaddingValues(),
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(8.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     backAction: BackAction,
     actions: @Composable RowScope.() -> Unit = {},

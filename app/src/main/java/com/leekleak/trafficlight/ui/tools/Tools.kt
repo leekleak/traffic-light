@@ -81,7 +81,6 @@ fun Tools(navigator: Navigator) {
         title = stringResource(R.string.tools),
         backAction = BackAction.None,
         extraPadding = LocalNavigationBarPadding.current,
-        verticalArrangement = Arrangement.Top
     ) {
         CategoryTitleSmallText(stringResource(R.string.speed_tracking))
         ToolGrid(
