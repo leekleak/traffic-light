@@ -110,19 +110,19 @@ private class FallingIconState {
 
 @Composable
 fun AppGraph(
-    data: List<AppUsage>,
+    data: List<AppUsage>?,
     alternateColor: Boolean = false,
 ) {
     var showPlaceholder by remember { mutableStateOf(false) }
-    LaunchedEffect(data.isEmpty()) {
-        if (data.isEmpty()) {
+    LaunchedEffect(data.isNullOrEmpty()) {
+        if (data.isNullOrEmpty()) {
             delay(500.milliseconds)
             showPlaceholder = true
         } else {
             showPlaceholder = false
         }
     }
-    if (data.isEmpty()) {
+    if (data.isNullOrEmpty()) {
         val height = BarHeight * MaxApps + BarSpacing * (MaxApps - 1)
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(height)) {
             SlideAnimatedVisibility (

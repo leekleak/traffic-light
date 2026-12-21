@@ -378,9 +378,9 @@ private fun LazyListScope.dataPlanInsights(
         }
         if (plan.mainDataSize.byteValue > 0) usageInsights(uiState, horizontalPadding)
         extras(snapshot, horizontalPadding)
-        uiState.topApps?.let { topApps(it, horizontalPadding) }
+        topApps(uiState.topApps, horizontalPadding)
         if (plan.mainDataSize.byteValue > 0) budgetInsights(uiState, horizontalPadding)
-        uiState.activityUsage?.let { activity(it, plan, horizontalPadding) }
+        activity(uiState.activityUsage, plan, horizontalPadding)
     }
     if (plan?.configured == true) configurePlanItem(plan, true, onConfigurePlan, horizontalPadding)
 }
@@ -545,7 +545,7 @@ private fun LazyListScope.budgetInsights(
 }
 
 private fun LazyListScope.activity(
-    days: List<ActivityDay>,
+    days: List<ActivityDay>?,
     plan: DataPlan,
     horizontalPadding: Dp = 0.dp,
 ) {
@@ -561,16 +561,15 @@ private fun LazyListScope.activity(
                 mutableStateOf(false)
             }
 
-            val lastEpochDay = days.lastOrNull()?.date?.toEpochDay()
             LaunchedEffect(days) {
-                if (deselected) return@LaunchedEffect
+                if (days == null || deselected) return@LaunchedEffect
                 val selected = selectedEpochDay
                 if (selected == null || days.none { it.date.toEpochDay() == selected }) {
-                    selectedEpochDay = lastEpochDay
+                    selectedEpochDay = days.lastOrNull()?.date?.toEpochDay()
                 }
             }
 
-            val selectedDay = days.firstOrNull { it.date.toEpochDay() == selectedEpochDay }
+            val selectedDay = days?.firstOrNull { it.date.toEpochDay() == selectedEpochDay }
 
             ActivityGraph(
                 data = days,
@@ -587,7 +586,7 @@ private fun LazyListScope.activity(
 }
 
 private fun LazyListScope.topApps(
-    topAppsList: List<AppUsage>,
+    topAppsList: List<AppUsage>?,
     horizontalPadding: Dp = 0.dp,
 ) {
     item(key = "top_apps") {

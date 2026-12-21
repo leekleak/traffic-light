@@ -64,17 +64,26 @@ private const val DotScale = 0.9f
 private const val UnselectedCornerScale = 0.12f
 private const val EmptyBrightness = 0f
 private const val BudgetBrightness = 0.8f
+private const val PlaceholderDays = 90
+
+private fun placeholderDays(): List<ActivityDay> {
+    val today = LocalDate.now()
+    return List(PlaceholderDays) { index ->
+        ActivityDay(date = today.minusDays(PlaceholderDays - 1L - index))
+    }
+}
 
 @Composable
 fun ActivityGraph(
-    data: List<ActivityDay>,
+    data: List<ActivityDay>?,
     periodStart: LocalDate?,
     selectedDate: LocalDate?,
     onSelectDate: (LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
-    if (data.isEmpty()) return
+    val days = data ?: remember { placeholderDays() }
+    if (days.isEmpty()) return
 
     val haptic = LocalHapticFeedback.current
     val baseColor = MaterialTheme.colorScheme.surfaceVariant
@@ -95,15 +104,15 @@ fun ActivityGraph(
     val weekFields = remember { WeekFields.of(Locale.getDefault()) }
     val firstDayOfWeek = weekFields.firstDayOfWeek
 
-    val monthGroups = remember(data, firstDayOfWeek) {
+    val monthGroups = remember(days, firstDayOfWeek) {
         val groups = mutableListOf<MonthGroup>()
         var index = 0
-        while (index < data.size) {
-            val first = data[index].date
+        while (index < days.size) {
+            val first = days[index].date
             var end = index + 1
-            while (end < data.size &&
-                data[end].date.year == first.year &&
-                data[end].date.monthValue == first.monthValue
+            while (end < days.size &&
+                days[end].date.year == first.year &&
+                days[end].date.monthValue == first.monthValue
             ) end++
             val dayCount = end - index
             val leading = (first.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
@@ -122,12 +131,12 @@ fun ActivityGraph(
     val labelLayouts = remember(monthGroups, textMeasurer, labelStyle) {
         monthGroups.map { textMeasurer.measure(it.label, labelStyle) }
     }
-    val shapeAnimations = remember(data.size) {
-        List(data.size) { Animatable(0f) }
+    val shapeAnimations = remember(days.size) {
+        List(days.size) { Animatable(0f) }
     }
 
     val metric = LocalSizeMetric.current
-    val selectedDay = data.firstOrNull { it.date == selectedDate }
+    val selectedDay = days.firstOrNull { it.date == selectedDate }
     val calloutTitleLayout = selectedDate?.let { date ->
         remember(date, labelStyle) {
             textMeasurer.measure(
@@ -150,12 +159,12 @@ fun ActivityGraph(
 
     LaunchedEffect(selectedDate, shapeAnimations) {
         shapeAnimations.forEachIndexed { index, animation ->
-            val target = if (data.getOrNull(index)?.date == selectedDate) 1f else 0f
+            val target = if (days.getOrNull(index)?.date == selectedDate) 1f else 0f
             launch { animation.animateTo(target, shapeSpec) }
         }
     }
 
-    LaunchedEffect(data) {
+    LaunchedEffect(days) {
         if (scrollState.maxValue > 0) scrollState.scrollTo(scrollState.maxValue)
     }
 
@@ -166,6 +175,7 @@ fun ActivityGraph(
         Canvas(
             modifier = Modifier
                 .pointerInput(data, selectedDate, monthGroups, contentPadding) {
+                    if (data == null) return@pointerInput
                     detectTapGestures { offset ->
                         val cell = CellSize.toPx()
                         val inner = InnerPadding.toPx()
@@ -182,7 +192,7 @@ fun ActivityGraph(
                                 if (index < startIndex || index >= startIndex + dayCount) {
                                     return@detectTapGestures
                                 }
-                                val day = data[index]
+                                val day = days[index]
                                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 onSelectDate(day.date.takeIf { it != selectedDate })
                                 return@detectTapGestures
@@ -250,7 +260,7 @@ fun ActivityGraph(
 
                 for (dayIndex in 0 until group.dayCount) {
                     val index = group.startIndex + dayIndex
-                    val day = data[index]
+                    val day = days[index]
                     val position = group.leading + dayIndex
                     val col = position / 7
                     val row = position % 7
@@ -290,7 +300,7 @@ fun ActivityGraph(
             }
 
             val markerIndex = periodStart?.let { start ->
-                data.indexOfFirst { it.date == start }
+                days.indexOfFirst { it.date == start }
             } ?: -1
             if (markerIndex > 0) {
                 val currentGroupIndex = monthGroups.indexOfFirst {
@@ -312,7 +322,7 @@ fun ActivityGraph(
             }
 
             if (calloutTitleLayout != null && calloutValueLayout != null) {
-                val selectedIndex = data.indexOfFirst { it.date == selectedDate }
+                val selectedIndex = days.indexOfFirst { it.date == selectedDate }
                 val selectedGroupIndex = monthGroups.indexOfFirst {
                     selectedIndex >= it.startIndex && selectedIndex < it.startIndex + it.dayCount
                 }
