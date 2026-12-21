@@ -91,12 +91,14 @@ class NetworkUsageManager(
             val uid = usage.uid
             when {
                 uid != null && uid in excludedApps -> 0L
-                uid == query.dataUID.uid || query.dataUID.uidQuery == null ->
-                    usage.forDirection(query.dataDirection)
+                query.matches(usage) -> usage.forDirection(query.dataDirection)
                 else -> 0L
             }
         }
     }
+
+    private fun UsageQuery.matches(usage: UsageData): Boolean =
+        dataUID.uidQuery == null || usage.uid == dataUID.uid
 
     suspend fun getNetworkDataForType(
         startStamp: Long,
@@ -245,9 +247,12 @@ class NetworkUsageManager(
             )
         }
 
+        val matching1 = usage1.filter { query1.matches(it) }
+        val matching2 = usage2.filter { query2.matches(it) }
+
         val totalUsage = DayUsage(
-            usage1 = allRows.sumOf { it.usage.usage1 },
-            usage2 = allRows.sumOf { it.usage.usage2 }
+            usage1 = matching1.sumOf { it.forDirection(query1.dataDirection) },
+            usage2 = matching2.sumOf { it.forDirection(query2.dataDirection) }
         )
 
         val apps = allRows
@@ -261,12 +266,12 @@ class NetworkUsageManager(
             totalUsage = AppUsage(allApp, totalUsage),
             appUsages = apps,
             split1 = DirectionSplit(
-                upload = usage1.sumOf { it.upload },
-                download = usage1.sumOf { it.download },
+                upload = matching1.sumOf { it.upload },
+                download = matching1.sumOf { it.download },
             ),
             split2 = DirectionSplit(
-                upload = usage2.sumOf { it.upload },
-                download = usage2.sumOf { it.download },
+                upload = matching2.sumOf { it.upload },
+                download = matching2.sumOf { it.download },
             ),
         )
     }

@@ -6,6 +6,7 @@ import android.provider.Settings
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataState
 import com.leekleak.trafficlight.database.DataType
+import com.leekleak.trafficlight.database.DirectionSplit
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.core.util.toTimestamp
 import io.mockk.every
@@ -161,6 +162,70 @@ class NetworkUsageManagerTest {
         assertEquals(700L, result.single { it.uid == 1002 }.total)
         assertEquals(11000L, result.single { it.uid == 1003 }.total)
         assertEquals(emptyList<UsageData>(), networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.None))
+    }
+
+    @Test
+    fun `getAllAppUsage totals cover every app without a filter`() = runTest {
+        mockTwoAppsPerTransport()
+
+        val usage = networkUsageManager.getAllAppUsage(
+            0, 1000, UsageQuery(DataType.Mobile), UsageQuery(DataType.Wifi, DataDirection.Upload)
+        )
+
+        assertEquals(1003L, usage.totalUsage.usage.usage1)
+        assertEquals(DirectionSplit(upload = 401L, download = 602L), usage.split1)
+        assertEquals(4010L, usage.totalUsage.usage.usage2)
+        assertEquals(DirectionSplit(upload = 4010L, download = 6020L), usage.split2)
+    }
+
+    @Test
+    fun `getAllAppUsage totals only count the filtered app`() = runTest {
+        mockTwoAppsPerTransport()
+
+        val usage = networkUsageManager.getAllAppUsage(
+            0, 1000, UsageQuery(DataType.Mobile, dataUID = DataUIDService(1001)), UsageQuery(DataType.None)
+        )
+
+        assertEquals(3L, usage.totalUsage.usage.usage1)
+        assertEquals(DirectionSplit(upload = 1L, download = 2L), usage.split1)
+        assertEquals(0L, usage.totalUsage.usage.usage2)
+        assertEquals(2, usage.appUsages.size)
+    }
+
+    @Test
+    fun `getAllAppUsage applies each query's own app filter`() = runTest {
+        mockTwoAppsPerTransport()
+
+        val usage = networkUsageManager.getAllAppUsage(
+            0,
+            1000,
+            UsageQuery(DataType.Mobile, dataUID = DataUIDService(1001)),
+            UsageQuery(DataType.Wifi, DataDirection.Download, DataUIDService(1002)),
+        )
+
+        assertEquals(3L, usage.totalUsage.usage.usage1)
+        assertEquals(6000L, usage.totalUsage.usage.usage2)
+        assertEquals(DirectionSplit(upload = 4000L, download = 6000L), usage.split2)
+    }
+
+    private fun mockTwoAppsPerTransport() {
+        every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
+            val scale = if (it.invocation.args[0] as Int in DataType.Mobile.queryIndices) 1L else 10L
+            val summary = mockk<NetworkStats>(relaxed = true)
+            var bucketCount = 0
+            every { summary.hasNextBucket() } answers { bucketCount < 2 }
+            every { summary.getNextBucket(any()) } answers {
+                val bucket = it.invocation.args[0] as NetworkStats.Bucket
+                if (bucketCount == 0) {
+                    setBucketFields(bucket, uid = 1001, txBytes = 1L * scale, rxBytes = 2L * scale)
+                } else {
+                    setBucketFields(bucket, uid = 1002, txBytes = 400L * scale, rxBytes = 600L * scale)
+                }
+                bucketCount++
+                true
+            }
+            summary
+        }
     }
 
     @Test

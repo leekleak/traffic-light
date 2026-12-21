@@ -115,7 +115,6 @@ class HistoryVM(
         val query1 = current.query1
         val query2 = current.query2
         val dateParams = current.dateParams
-        val appFiltered = query1.dataUID.uidQuery != null || query2.dataUID.uidQuery != null
         val refresh by refreshTrigger.collectAsState()
 
         val savedQuery1 by prefs.query1.collectAsState(UsageQuery(DataType.Mobile))
@@ -151,22 +150,17 @@ class HistoryVM(
             value = dateParams
         }
 
-        val timespanUsage: TimespanUsage = if (appFiltered) {
-            TimespanUsage()
-        } else {
-            val list by produceState(
-                initialValue = TimespanUsage(),
-                refresh, usageDateParams, query1, query2
-            ) {
-                val [start, end] = usageDateParams.getStartEnd()
-                value = networkUsageManager.getAllAppUsage(
-                    startStamp = start.toTimestamp(),
-                    endStamp = end.toTimestamp(),
-                    query1 = query1,
-                    query2 = query2,
-                )
-            }
-            list
+        val timespanUsage by produceState(
+            initialValue = TimespanUsage(),
+            refresh, usageDateParams, query1, query2
+        ) {
+            val [start, end] = usageDateParams.getStartEnd()
+            value = networkUsageManager.getAllAppUsage(
+                startStamp = start.toTimestamp(),
+                endStamp = end.toTimestamp(),
+                query1 = query1,
+                query2 = query2,
+            )
         }
 
         val appDirectory by produceState(initialValue = emptyList(), refresh) {

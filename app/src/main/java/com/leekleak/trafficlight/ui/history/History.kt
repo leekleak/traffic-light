@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,9 +39,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.ModalBottomSheet
@@ -55,6 +56,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -154,6 +157,12 @@ fun History(
 
     val totalMaximum = remember(uiState.timespanUsage) {
         uiState.timespanUsage.appUsages.maxOfOrNull { max(it.usage.usage1, it.usage.usage2) } ?: 0
+    }
+    val showAllApps = {
+        updateQueries(
+            uiState.query1.copy(dataUID = allApp),
+            uiState.query2.copy(dataUID = allApp),
+        )
     }
     var showFilter by remember { mutableStateOf(false) }
     if (showFilter) HistoryFilter(
@@ -239,7 +248,9 @@ fun History(
                         historyAppItems(
                             uiState = uiState,
                             onSelectApp = openAppDetail,
+                            onShowAllApps = showAllApps,
                             totalMaximum = totalMaximum,
+                            fillHeight = true,
                         )
                     }
                 }
@@ -265,17 +276,12 @@ fun History(
                         HistoryOverviewCard(uiState)
                     }
                 }
-                if (uiState.appFilterActive) {
-                    item(key = "placeholder", contentType = "placeholder") {
-                        AppListPlaceholder()
-                    }
-                } else {
-                    historyAppItems(
-                        uiState = uiState,
-                        onSelectApp = openAppDetail,
-                        totalMaximum = totalMaximum,
-                    )
-                }
+                historyAppItems(
+                    uiState = uiState,
+                    onSelectApp = openAppDetail,
+                    onShowAllApps = showAllApps,
+                    totalMaximum = totalMaximum,
+                )
             }
         }
     }
@@ -442,11 +448,23 @@ private fun HistoryOverviewCard(
         }
     }
 }
+
 private fun LazyListScope.historyAppItems(
     uiState: HistoryUiState,
     onSelectApp: (DataUID) -> Unit,
+    onShowAllApps: () -> Unit,
     totalMaximum: Long,
+    fillHeight: Boolean = false,
 ) {
+    if (uiState.appFilterActive) {
+        item(key = "placeholder", contentType = "placeholder") {
+            AppListPlaceholder(
+                modifier = if (fillHeight) Modifier.fillParentMaxHeight() else Modifier,
+                onShowAllApps = onShowAllApps,
+            )
+        }
+        return
+    }
     items(uiState.timespanUsage.appUsages, key = { it.app.uid }, contentType = { "app" }) { item ->
         AppItem(
             usageQueries = uiState.queries,
@@ -460,31 +478,56 @@ private fun LazyListScope.historyAppItems(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LazyItemScope.AppListPlaceholder() {
-    Box(
-        modifier = Modifier
-            .padding(top = 8.dp)
-            .background(colorScheme.surfaceContainer)
+private fun AppListPlaceholder(
+    modifier: Modifier = Modifier,
+    onShowAllApps: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+
+    Column(
+        modifier = modifier
             .fillMaxWidth()
-            .fillParentMaxHeight(),
-        contentAlignment = Alignment.Center,
+            .padding(vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(MaterialShapes.Cookie12Sided.toShape())
+                .background(colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
+                modifier = Modifier.size(32.dp),
                 painter = painterResource(R.drawable.filter_list),
                 contentDescription = null,
-                tint = colorScheme.onSurfaceVariant,
+                tint = colorScheme.onSecondaryContainer,
             )
-            Text(
-                text = stringResource(R.string.nothing_to_show_for_filter),
-                color = colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        }
+        Text(
+            text = stringResource(R.string.nothing_to_show_for_filter),
+            style = MaterialTheme.typography.titleMedium,
+            color = colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            colors = ButtonDefaults.filledTonalButtonColors(),
+            shape = MaterialTheme.shapes.large,
+            onClick = {
+                onShowAllApps()
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.apps), null)
+                Text(stringResource(R.string.all_apps))
+            }
         }
     }
 }
@@ -975,6 +1018,30 @@ private fun HistoryDirectionalPreview() {
         History(
             uiState = sampleHistoryUiState().copy(
                 query2 = UsageQuery(DataType.None),
+            ),
+            appDetailState = AppDetailUiState(),
+            refresh = {},
+            updateDateQuery = { _, _ -> },
+            updateQuery = { _, _ -> },
+            updateQueryUID = { _, _ -> },
+            updateQueries = { _, _ -> },
+            persistFilters = {},
+            resetFilters = {},
+            openAppDetail = {},
+            updateCustomQuery = {},
+            dismissAppDetail = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Widescreen", widthDp = 840, heightDp = 480)
+@Composable
+private fun HistoryAppFilterPreview() {
+    AppTheme {
+        History(
+            uiState = sampleHistoryUiState().copy(
+                query1 = UsageQuery(DataType.Mobile, dataUID = tetheringApp),
             ),
             appDetailState = AppDetailUiState(),
             refresh = {},
