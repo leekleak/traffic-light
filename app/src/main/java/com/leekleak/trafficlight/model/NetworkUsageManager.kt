@@ -208,16 +208,22 @@ class NetworkUsageManager(
                 summary.close()
             } else {
                 val hours2 = 1000 * 60 * 60 * 2L
-                coroutineScope {
-                    (startStamp..<endStamp step hours2).map { i ->
-                        async(Dispatchers.IO) {
-                            val bucket = networkStatsManager.querySummaryForDevice(typeQuery, subscriberId, i, i + hours2)
-                            val end = fromTimestamp(bucket.endTimeStamp)
-                            val start = fromTimestamp(bucket.startTimeStamp)
-                            UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end)
-                        }
-                    }.awaitAll()
-                }.forEach { usage ->
+                val usages = try {
+                    coroutineScope {
+                        (startStamp..<endStamp step hours2).map { i ->
+                            async(Dispatchers.IO) {
+                                val bucket = networkStatsManager.querySummaryForDevice(typeQuery, subscriberId, i, i + hours2)
+                                val end = fromTimestamp(bucket.endTimeStamp)
+                                val start = fromTimestamp(bucket.startTimeStamp)
+                                UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end)
+                            }
+                        }.awaitAll()
+                    }
+                } catch (e: SecurityException) {
+                    Timber.e(e)
+                    emptyList()
+                }
+                usages.forEach { usage ->
                     map.merge(usage.start, usage) { old, new ->
                         old.copy(
                             upload = old.upload + new.upload,

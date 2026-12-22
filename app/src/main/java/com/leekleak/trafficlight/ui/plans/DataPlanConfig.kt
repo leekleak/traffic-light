@@ -170,8 +170,10 @@ import com.leekleak.trafficlight.ui.theme.backgrounds
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 import java.text.NumberFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneOffset
 import kotlin.math.E
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -771,7 +773,7 @@ private fun CustomPlanSetup(newPlan: DataPlan, onChange: (date:LocalDate, time: 
     val selectedTime = fromTimestamp(newPlan.startDate).toLocalTime()
 
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = newPlan.startDate,
+        initialSelectedDate = selectedDate,
         selectableDates = PastOrPresentSelectableDates
     )
 
@@ -1317,13 +1319,17 @@ private fun AddExtraDialog(
     val expiryError = if (expiryDate <= startDate) R.string.invalid_extra_expiry else null
     val isValid = amountError == null && usageError == null && expiryError == null
 
-    val startDatePickerState = rememberDatePickerState(initialSelectedDateMillis = startDate)
+    val startDatePickerState = rememberDatePickerState(
+        initialSelectedDate = fromTimestamp(startDate).toLocalDate()
+    )
     val startTimePickerState = rememberTimePickerState(
         initialHour = fromTimestamp(startDate).hour,
         initialMinute = fromTimestamp(startDate).minute
     )
 
-    val expiryDatePickerState = rememberDatePickerState(initialSelectedDateMillis = expiryDate)
+    val expiryDatePickerState = rememberDatePickerState(
+        initialSelectedDate = fromTimestamp(expiryDate).toLocalDate()
+    )
     val expiryTimePickerState = rememberTimePickerState(
         initialHour = fromTimestamp(expiryDate).hour,
         initialMinute = fromTimestamp(expiryDate).minute
@@ -1480,7 +1486,7 @@ private fun AddExtraDialog(
 
 object PastOrPresentSelectableDates: SelectableDates {
     override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-        return utcTimeMillis <= System.currentTimeMillis()
+        return Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() <= LocalDate.now()
     }
 
     override fun isSelectableYear(year: Int): Boolean {

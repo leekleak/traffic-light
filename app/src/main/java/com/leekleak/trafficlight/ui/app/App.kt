@@ -3,6 +3,7 @@ package com.leekleak.trafficlight.ui.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -37,6 +38,10 @@ fun App(
     val startDestination = if (usagePermission && backgroundPermission) OverviewKey else UsagePermissionRequestKey
     val backStack = rememberNavBackStack(startDestination)
     val navigator = remember(backStack) { Navigator(backStack) }
+
+    LaunchedEffect(usagePermission, navigator) {
+        if (!usagePermission) navigator.setTo(UsagePermissionRequestKey)
+    }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
         NavigationManager(navigator)
