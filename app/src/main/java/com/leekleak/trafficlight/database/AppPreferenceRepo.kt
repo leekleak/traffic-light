@@ -14,6 +14,7 @@ import com.leekleak.core.util.valueOfOrNull
 import com.leekleak.trafficlight.ui.overview.OverviewRange
 import com.leekleak.trafficlight.ui.tools.notification.NotificationAccent
 import com.leekleak.trafficlight.ui.tools.notification.SpeedNotificationType
+import com.leekleak.trafficlight.ui.tools.overlay.DEFAULT_OVERLAY_SPACING
 import com.leekleak.trafficlight.ui.tools.overlay.OverlayType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,16 @@ class AppPreferenceRepo (
         .distinctUntilChanged()
     suspend fun setOverlayType(value: OverlayType) = dataStore.edit { it[OVERLAY_TYPE] = value.name }
 
+    val overlayPortraitOnly: Flow<Boolean> = data.map { it[OVERLAY_PORTRAIT_ONLY] ?: false }.distinctUntilChanged()
+    suspend fun setOverlayPortraitOnly(value: Boolean) = dataStore.edit { it[OVERLAY_PORTRAIT_ONLY] = value }
+
+    val overlaySpacing: Flow<Int> = data.map { it[OVERLAY_SPACING] ?: DEFAULT_OVERLAY_SPACING }.distinctUntilChanged()
+    suspend fun setOverlaySpacing(value: Int) = dataStore.edit { it[OVERLAY_SPACING] = value }
+
+    val overlaySlim: Flow<Boolean> = data.map { it[OVERLAY_SLIM] ?: false }.distinctUntilChanged()
+    suspend fun setOverlaySlim(value: Boolean) = dataStore.edit { it[OVERLAY_SLIM] = value }
+
+    /** X is the offset from the horizontal center of the screen, Y is the offset from the top. */
     val overlayPosition: Flow<Pair<Int, Int>?> = data
         .map { prefs ->
             val x = prefs[OVERLAY_X]
@@ -126,7 +137,10 @@ class AppPreferenceRepo (
         private val NOTIFICATION_ACCENT = stringPreferencesKey("notification_accent")
         private val OVERLAY = booleanPreferencesKey("overlay")
         private val OVERLAY_TYPE = stringPreferencesKey("overlay_type")
-        private val OVERLAY_X = intPreferencesKey("overlay_x")
+        private val OVERLAY_PORTRAIT_ONLY = booleanPreferencesKey("overlay_portrait_only")
+        private val OVERLAY_SPACING = intPreferencesKey("overlay_spacing")
+        private val OVERLAY_SLIM = booleanPreferencesKey("overlay_slim")
+        private val OVERLAY_X = intPreferencesKey("overlay_center_x")
         private val OVERLAY_Y = intPreferencesKey("overlay_y")
         private val MODE_AOD = booleanPreferencesKey("mode_aod")
         private val SPEED_BITS = booleanPreferencesKey("speed_bits")

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
@@ -45,6 +46,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -54,9 +57,9 @@ import java.util.function.Consumer
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-private const val DEFAULT_X_DP = 16
 private const val DEFAULT_Y_DP = 96
 private const val BLUR_RADIUS_DP = 24
+private const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 0x40
 private val CornerRadius = 8.dp
 
 class OverlayWindow(
@@ -70,15 +73,16 @@ class OverlayWindow(
     private val windowManager = windowContext.getSystemService(WindowManager::class.java)
     private val owner = OverlayOwner()
     private var dialog: Dialog? = null
+    private val screenOn = MutableStateFlow(true)
+    private val landscape = MutableStateFlow(context.resources.configuration.isLandscape)
 
     private var crossWindowBlur by mutableStateOf(false)
     private val crossWindowBlurListener = Consumer<Boolean> { crossWindowBlur = it }
 
-    @SuppressLint("RtlHardcoded")
     fun show() {
         scope.launch {
             val density = windowContext.resources.displayMetrics.density
-            val defaultPosition = (DEFAULT_X_DP * density).roundToInt() to (DEFAULT_Y_DP * density).roundToInt()
+            val defaultPosition = 0 to (DEFAULT_Y_DP * density).roundToInt()
             val [x, y] = appPreferenceRepo.overlayPosition.first() ?: defaultPosition
 
             val root = DragLayout(windowContext).apply {
@@ -109,18 +113,21 @@ class OverlayWindow(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT
             )
-            window.setGravity(Gravity.TOP or Gravity.LEFT)
+            window.setGravity(Gravity.TOP or Gravity.CENTER_HORIZONTAL)
             window.setBackgroundDrawable(
                 GradientDrawable().apply {
                     setColor(Color.TRANSPARENT)
                     cornerRadius = CornerRadius.value * density
                 }
             )
+            window.disableMoveAnimation()
             window.moveTo(x, y)
 
             owner.resume()
             try {
                 dialog.show()
+                // Stay hidden until we know if the content is allowed in the current orientation.
+                dialog.hide()
             } catch (e: WindowManager.BadTokenException) {
                 Timber.e(e, "Failed to add overlay window")
                 owner.destroy()
@@ -131,7 +138,16 @@ class OverlayWindow(
                 return@launch
             }
             this@OverlayWindow.dialog = dialog
-            content.start(scope)
+
+            launch {
+                combine(landscape, content.portraitOnly, screenOn) { landscape, portraitOnly, screenOn ->
+                    val visible = !(landscape && portraitOnly)
+                    visible to (visible && screenOn)
+                }.collect { [visible, active] ->
+                    if (visible) dialog.show() else dialog.hide()
+                    if (active) content.start(scope) else content.stop()
+                }
+            }
 
             launch {
                 appPreferenceRepo.overlayPosition.filter { it == null }.collect {
@@ -163,14 +179,32 @@ class OverlayWindow(
     }
 
     fun screenStateChange(on: Boolean) {
-        if (dialog == null) return
-        if (on) content.start(scope) else content.stop()
+        screenOn.value = on
+    }
+
+    fun configurationChange(configuration: Configuration) {
+        landscape.value = configuration.isLandscape
     }
 
     private fun Window.moveTo(x: Int, y: Int) {
         attributes = attributes.also {
             it.x = x
             it.y = y
+        }
+    }
+
+    private fun Window.disableMoveAnimation() {
+        attributes = attributes.also {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                it.setCanPlayMoveAnimation(false)
+            } else {
+                try {
+                    val privateFlags = WindowManager.LayoutParams::class.java.getField("privateFlags")
+                    privateFlags.setInt(it, privateFlags.getInt(it) or PRIVATE_FLAG_NO_MOVE_ANIMATION)
+                } catch (e: ReflectiveOperationException) {
+                    Timber.e(e, "Failed to disable overlay move animation")
+                }
+            }
         }
     }
 
@@ -244,6 +278,8 @@ fun OverlayFrame(crossWindowBlur: Boolean = false, content: @Composable () -> Un
         content()
     }
 }
+
+private val Configuration.isLandscape get() = orientation == Configuration.ORIENTATION_LANDSCAPE
 
 private fun Context.overlayWindowContext(): Context {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return this

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.provider.Settings
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -13,6 +14,7 @@ import com.leekleak.trafficlight.model.PermissionManager
 import com.leekleak.trafficlight.services.overlay.OverlayContent
 import com.leekleak.trafficlight.services.overlay.OverlayWindow
 import com.leekleak.trafficlight.services.overlay.SpeedGraphOverlayContent
+import com.leekleak.trafficlight.services.overlay.SplitOverlayContent
 import com.leekleak.trafficlight.ui.tools.overlay.OverlayType
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -87,6 +89,7 @@ class NotificationService : LifecycleService() {
                 overlay = type?.let {
                     val content: OverlayContent = when (it) {
                         OverlayType.Graph -> get<SpeedGraphOverlayContent>()
+                        OverlayType.Split -> get<SplitOverlayContent>()
                     }
                     get<OverlayWindow> { parametersOf(lifecycleScope, content) }.also { window -> window.show() }
                 }
@@ -116,6 +119,11 @@ class NotificationService : LifecycleService() {
                 }
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay?.configurationChange(newConfig)
     }
 
     override fun onDestroy() {

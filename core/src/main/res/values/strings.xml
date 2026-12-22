@@ -244,6 +244,10 @@
     <string name="no_web_browser_installed">No web browser installed</string>
     <string name="overlay">Overlay</string>
     <string name="reset_position">Reset position</string>
+    <string name="overlay_portrait_only">Only show in portrait</string>
+    <string name="overlay_spacing">Spacing</string>
+    <string name="overlay_slim_mode">Slim mode</string>
+    <string name="overlay_slim_mode_description">Reduce the width of the overlay</string>
     <string name="info">Info</string>
     <string name="live_speed_notification_warning">Live speed notification is only visible while the app is closed.</string>
     <string name="months">Months</string>

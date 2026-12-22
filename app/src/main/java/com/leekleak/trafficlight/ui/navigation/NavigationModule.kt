@@ -141,6 +141,9 @@ val navigationModule = module {
             uiState = uiState,
             setOverlay = viewModel::setOverlay,
             setOverlayType = viewModel::setOverlayType,
+            setPortraitOnly = viewModel::setPortraitOnly,
+            setSpacing = viewModel::setSpacing,
+            setSlim = viewModel::setSlim,
             resetOverlayPosition = viewModel::resetOverlayPosition,
             onOverlayPermissionChanged = viewModel::onOverlayPermissionChanged,
         )

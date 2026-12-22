@@ -6,4 +6,5 @@ import org.koin.plugin.module.dsl.factory
 val overlayModule = module {
     factory<OverlayWindow>()
     factory<SpeedGraphOverlayContent>()
+    factory<SplitOverlayContent>()
 }
