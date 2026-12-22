@@ -98,7 +98,7 @@ import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.getName
-import com.leekleak.core.util.toLocaleHourOnlyString
+import com.leekleak.core.util.toHourString
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.charts.LineGraph
 import com.leekleak.trafficlight.charts.ScrollableBarGraph
@@ -955,7 +955,7 @@ private fun sampleHourUiState(): HistoryUiState {
     val usage = (0 until 36).map { index ->
         val slot = start.plusHours(2L * index)
         ScrollableBarMeta(
-            label = slot.toLocalTime().toLocaleHourOnlyString(true),
+            label = slot.toLocalTime().toHourString(),
             highlight = slot.hour == 0,
             monthLabel = if (slot.hour == 0) slot.dayOfMonth.toString() else null,
         ) to BarValue(

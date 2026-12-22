@@ -40,7 +40,7 @@ class NetworkUsageManagerTest {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         networkStatsManager = mockk(relaxed = true)
         appManager = mockk(relaxed = true)
-        networkUsageManager = NetworkUsageManager(networkStatsManager, appManager, RuntimeEnvironment.getApplication())
+        networkUsageManager = NetworkUsageManager(networkStatsManager, appManager)
     }
 
     @Test
@@ -332,7 +332,7 @@ class NetworkUsageManagerTest {
     fun `hourPeriods emits continuous two hour slots labelled by day`() {
         val defaultLocale = Locale.getDefault()
         Locale.setDefault(Locale.US)
-        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
+        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "12")
         try {
             val periods = networkUsageManager.hourPeriods(
                 startDate = LocalDate.of(2023, 9, 30),

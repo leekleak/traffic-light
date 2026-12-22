@@ -2,11 +2,10 @@ package com.leekleak.trafficlight.model
 
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
-import android.content.Context
 import android.text.format.DateFormat
 import com.leekleak.core.util.fromTimestamp
 import com.leekleak.core.util.getName
-import com.leekleak.core.util.toLocaleHourOnlyString
+import com.leekleak.core.util.toHourString
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.charts.model.BarValue
 import com.leekleak.trafficlight.charts.model.ScrollableBarMeta
@@ -70,7 +69,6 @@ fun List<UsagePeriod>.indexContaining(time: LocalDateTime): Int =
 class NetworkUsageManager(
     private var networkStatsManager: NetworkStatsManager,
     private val appManager: AppManager,
-    private val context: Context,
 ) {
     suspend fun totalDayUsage(
         query: UsageQuery,
@@ -364,11 +362,6 @@ class NetworkUsageManager(
         endDate: LocalDate,
         until: LocalDateTime,
     ): List<UsagePeriod> {
-
-        // Technically it's bad to not react to locale changes and pass them from Compose,
-        // but that's a lot of boilerplate for an edge case that's highly unlikely outside of testing
-        val is24HourFormat = DateFormat.is24HourFormat(context)
-
         val locale = Locale.getDefault()
         val dayFormatter = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
         return (startDate.toEpochDay() until endDate.toEpochDay())
@@ -382,7 +375,7 @@ class NetworkUsageManager(
                     start = start,
                     end = start.plusHours(2),
                     meta = ScrollableBarMeta(
-                        label = start.toLocalTime().toLocaleHourOnlyString(is24HourFormat),
+                        label = start.toLocalTime().toHourString(),
                         highlight = start.hour == 0,
                         monthLabel = if (start.hour == 0 || i == 0) {
                             start.format(dayFormatter)
