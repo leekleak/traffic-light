@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,6 +71,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -211,7 +213,7 @@ fun History(
         }
         val listContentPadding = PaddingValues(
             start = 16.dp,
-            top = 16.dp,
+            top = paddingValues.calculateTopPadding() + 16.dp,
             end = 16.dp,
             bottom = paddingValues.calculateBottomPadding()
         )
@@ -226,6 +228,7 @@ fun History(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .clipToBounds()
                         .padding(top = paddingValues.calculateTopPadding(), start = startPadding),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -235,25 +238,21 @@ fun History(
                     )
                     HistoryOverviewCard(uiState)
                 }
-                Box(
+                LazyColumn(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(top = paddingValues.calculateTopPadding())
+                        .fillMaxHeight(),
+                    contentPadding = listContentPadding,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    state = listState
                 ) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = listContentPadding,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        state = listState
-                    ) {
-                        historyAppItems(
-                            uiState = uiState,
-                            onSelectApp = openAppDetail,
-                            onShowAllApps = showAllApps,
-                            totalMaximum = totalMaximum,
-                            fillHeight = true,
-                        )
-                    }
+                    historyAppItems(
+                        uiState = uiState,
+                        onSelectApp = openAppDetail,
+                        onShowAllApps = showAllApps,
+                        totalMaximum = totalMaximum,
+                        fillHeight = true,
+                    )
                 }
             }
         } else {
@@ -988,6 +987,7 @@ private fun sampleHourUiState(): HistoryUiState {
 }
 
 @PreviewLightDark
+@Preview(name = "Widescreen", widthDp = 840, heightDp = 480)
 @Composable
 private fun HistoryPreview() {
     AppTheme {
