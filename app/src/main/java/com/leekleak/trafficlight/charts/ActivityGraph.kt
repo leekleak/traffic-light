@@ -52,7 +52,9 @@ data class ActivityDay(
 private data class MonthGroup(
     val startIndex: Int,
     val dayCount: Int,
+    val monthOffset: Int,
     val leading: Int,
+    val monthEnd: Int,
     val columns: Int,
     val label: String,
 )
@@ -115,12 +117,15 @@ fun ActivityGraph(
                 days[end].date.monthValue == first.monthValue
             ) end++
             val dayCount = end - index
-            val leading = (first.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
+            val monthOffset = (first.withDayOfMonth(1).dayOfWeek.value - firstDayOfWeek.value + 7) % 7
+            val monthEnd = monthOffset + first.lengthOfMonth()
             groups += MonthGroup(
                 startIndex = index,
                 dayCount = dayCount,
-                leading = leading,
-                columns = ceil((leading + dayCount) / 7.0).toInt(),
+                monthOffset = monthOffset,
+                leading = monthOffset + first.dayOfMonth - 1,
+                monthEnd = monthEnd,
+                columns = ceil(monthEnd / 7.0).toInt(),
                 label = first.month.getDisplayName(TextStyle.FULL, Locale.getDefault()),
             )
             index = end
@@ -183,13 +188,13 @@ fun ActivityGraph(
                         val row = ((offset.y - inner) / cell).toInt()
                         if (row !in 0..6) return@detectTapGestures
 
-                        for ((startIndex, dayCount, leading, columns) in monthGroups) {
+                        for (group in monthGroups) {
                             if (x < 0f) return@detectTapGestures
-                            val span = columns * cell
+                            val span = group.columns * cell
                             if (x < span) {
                                 val col = (x / cell).toInt()
-                                val index = startIndex + col * 7 + row - leading
-                                if (index < startIndex || index >= startIndex + dayCount) {
+                                val index = group.startIndex + col * 7 + row - group.leading
+                                if (index < group.startIndex || index >= group.startIndex + group.dayCount) {
                                     return@detectTapGestures
                                 }
                                 val day = days[index]
@@ -248,7 +253,8 @@ fun ActivityGraph(
                     )
                 }
 
-                for (position in 0 until group.leading) {
+                for (position in group.monthOffset until group.monthEnd) {
+                    if (position - group.leading in 0 until group.dayCount) continue
                     val col = position / 7
                     val row = position % 7
                     drawCircle(
