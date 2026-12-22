@@ -232,7 +232,7 @@ class OverlayWindow(
 }
 
 @Composable
-private fun OverlayFrame(crossWindowBlur: Boolean, content: @Composable () -> Unit) {
+fun OverlayFrame(crossWindowBlur: Boolean = false, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(CornerRadius)
     val blurred = crossWindowBlur && LocalBlurEnabled.current
     Box(

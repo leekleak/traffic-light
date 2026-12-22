@@ -140,6 +140,7 @@ val navigationModule = module {
             navigator = LocalNavigator.current,
             uiState = uiState,
             setOverlay = viewModel::setOverlay,
+            setOverlayType = viewModel::setOverlayType,
             resetOverlayPosition = viewModel::resetOverlayPosition,
             onOverlayPermissionChanged = viewModel::onOverlayPermissionChanged,
         )

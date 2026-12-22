@@ -57,24 +57,29 @@ class SpeedGraphOverlayContent(
 
     @Composable
     override fun Content() {
-        Column(modifier = Modifier.size(width = 200.dp, height = 120.dp)) {
-            Text(
-                modifier = Modifier
-                    .align(AbsoluteAlignment.Right)
-                    .padding(start = 12.dp, top = 8.dp, end = 12.dp),
-                text = DataSize(speed).formatted(speed = true, inBits = LocalSpeedInBits.current),
-                style = MaterialTheme.typography.labelLarge,
-                color = colorScheme.onSurface,
-            )
-            SpeedGraph(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                data = history,
-                width = HISTORY_SECONDS - 1,
-                graphColor = colorScheme.primary,
-                alignRight = true,
-            )
-        }
+        SpeedGraphOverlay(speed = speed, history = history)
+    }
+}
+
+@Composable
+fun SpeedGraphOverlay(speed: Long, history: List<Float>) {
+    Column(modifier = Modifier.size(width = 200.dp, height = 120.dp)) {
+        Text(
+            modifier = Modifier
+                .align(AbsoluteAlignment.Right)
+                .padding(start = 12.dp, top = 8.dp, end = 12.dp),
+            text = DataSize(speed).formatted(speed = true, inBits = LocalSpeedInBits.current),
+            style = MaterialTheme.typography.labelLarge,
+            color = colorScheme.onSurface,
+        )
+        SpeedGraph(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            data = history,
+            width = HISTORY_SECONDS - 1,
+            graphColor = colorScheme.primary,
+            alignRight = true,
+        )
     }
 }

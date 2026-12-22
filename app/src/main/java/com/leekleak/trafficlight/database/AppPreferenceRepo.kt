@@ -14,6 +14,7 @@ import com.leekleak.core.util.valueOfOrNull
 import com.leekleak.trafficlight.ui.overview.OverviewRange
 import com.leekleak.trafficlight.ui.tools.notification.NotificationAccent
 import com.leekleak.trafficlight.ui.tools.notification.SpeedNotificationType
+import com.leekleak.trafficlight.ui.tools.overlay.OverlayType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +64,11 @@ class AppPreferenceRepo (
 
     val overlay: Flow<Boolean> = data.map { it[OVERLAY] ?: false }.distinctUntilChanged()
     suspend fun setOverlay(value: Boolean) = dataStore.edit { it[OVERLAY] = value }
+
+    val overlayType: Flow<OverlayType> = data
+        .map { prefs -> prefs[OVERLAY_TYPE]?.let { valueOfOrNull<OverlayType>(it) } ?: OverlayType.Graph }
+        .distinctUntilChanged()
+    suspend fun setOverlayType(value: OverlayType) = dataStore.edit { it[OVERLAY_TYPE] = value.name }
 
     val overlayPosition: Flow<Pair<Int, Int>?> = data
         .map { prefs ->
@@ -119,6 +125,7 @@ class AppPreferenceRepo (
         private val NOTIFICATION_TYPE = stringPreferencesKey("notification_type")
         private val NOTIFICATION_ACCENT = stringPreferencesKey("notification_accent")
         private val OVERLAY = booleanPreferencesKey("overlay")
+        private val OVERLAY_TYPE = stringPreferencesKey("overlay_type")
         private val OVERLAY_X = intPreferencesKey("overlay_x")
         private val OVERLAY_Y = intPreferencesKey("overlay_y")
         private val MODE_AOD = booleanPreferencesKey("mode_aod")

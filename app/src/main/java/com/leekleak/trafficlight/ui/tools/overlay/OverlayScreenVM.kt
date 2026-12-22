@@ -16,7 +16,12 @@ import kotlinx.coroutines.launch
 data class OverlayUiState(
     val overlay: Boolean = false,
     val overlayPermission: Boolean = false,
+    val overlayType: OverlayType = OverlayType.Graph,
 )
+
+enum class OverlayType {
+    Graph,
+}
 
 class OverlayScreenVM(
     private val appPreferenceRepo: AppPreferenceRepo,
@@ -30,11 +35,13 @@ class OverlayScreenVM(
         dispatcher = Dispatchers.Main,
     ) {
         val overlay by appPreferenceRepo.overlay.collectAsState(false)
+        val overlayType by appPreferenceRepo.overlayType.collectAsState(OverlayType.Graph)
         val overlayPermission by permissionManager.overlayPermission.collectAsState()
 
         OverlayUiState(
             overlay = overlay,
             overlayPermission = overlayPermission,
+            overlayType = overlayType,
         )
     }
 
@@ -46,6 +53,10 @@ class OverlayScreenVM(
             expectingPermission.value = false
             viewModelScope.launch { appPreferenceRepo.setOverlay(enabled) }
         }
+    }
+
+    fun setOverlayType(value: OverlayType) {
+        viewModelScope.launch { appPreferenceRepo.setOverlayType(value) }
     }
 
     fun resetOverlayPosition() {

@@ -13,6 +13,7 @@ import com.leekleak.trafficlight.model.PermissionManager
 import com.leekleak.trafficlight.services.overlay.OverlayContent
 import com.leekleak.trafficlight.services.overlay.OverlayWindow
 import com.leekleak.trafficlight.services.overlay.SpeedGraphOverlayContent
+import com.leekleak.trafficlight.ui.tools.overlay.OverlayType
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
@@ -27,6 +28,7 @@ class NotificationService : LifecycleService() {
     private val dataPlanManager: DataPlanManager by inject()
     private val permissionManager: PermissionManager by inject()
     private var overlay: OverlayWindow? = null
+    private var overlayType: OverlayType? = null
     private var foregroundNotification: PersistentNotification? = null
     private var notificationIDCounter = AtomicInteger(1)
     private val activeNotifications = Collections.synchronizedList(mutableListOf<PersistentNotification>())
@@ -75,17 +77,20 @@ class NotificationService : LifecycleService() {
         lifecycleScope.launch {
             combine(
                 appPreferenceRepo.overlay,
+                appPreferenceRepo.overlayType,
                 permissionManager.overlayPermission
-            ) { enabled, _ -> enabled }.collect { enabled ->
-                if (enabled && Settings.canDrawOverlays(this@NotificationService)) {
-                    if (overlay == null) {
-                        val content: OverlayContent = get<SpeedGraphOverlayContent>()
-                        overlay = get<OverlayWindow> { parametersOf(lifecycleScope, content) }.also { it.show() }
+            ) { enabled, type, _ -> type.takeIf { enabled } }.collect { enabledType ->
+                val type = enabledType?.takeIf { Settings.canDrawOverlays(this@NotificationService) }
+                if (type == overlayType) return@collect
+
+                overlay?.close()
+                overlay = type?.let {
+                    val content: OverlayContent = when (it) {
+                        OverlayType.Graph -> get<SpeedGraphOverlayContent>()
                     }
-                } else {
-                    overlay?.close()
-                    overlay = null
+                    get<OverlayWindow> { parametersOf(lifecycleScope, content) }.also { window -> window.show() }
                 }
+                overlayType = type
             }
         }
         lifecycleScope.launch {
