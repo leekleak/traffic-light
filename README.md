@@ -60,6 +60,7 @@ Traffic Light is an open-source tool for tracking your network usage while ensur
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot02.png" width="180" />
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot03.png" width="180" />
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot04.png" width="180" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot05.png" width="180" />
 </p>
 
 ## Feedback
