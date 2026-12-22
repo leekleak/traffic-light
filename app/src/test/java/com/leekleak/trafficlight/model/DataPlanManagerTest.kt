@@ -108,6 +108,30 @@ class DataPlanManagerTest {
         assertNull(dataPlanManager.refreshPlan("missing"))
     }
 
+    @Test
+    fun `resetPlan clears settings but keeps the SIM assignment`() = runTest {
+        val plan = testPlan(mainDataUsed = 123L).copy(
+            simIndex = 1,
+            carrierName = "Carrier",
+            configured = true,
+            notification = true,
+            note = "note",
+        )
+        dao.add(plan)
+
+        dataPlanManager.resetPlan(plan.hashedSubscriberID)
+
+        val reset = dao.plans.value.single()
+        val expected = DataPlan(
+            hashedSubscriberID = plan.hashedSubscriberID,
+            encryptedSubscriberID = plan.encryptedSubscriberID,
+            simIndex = 1,
+            carrierName = "Carrier",
+            createdAt = reset.createdAt,
+        )
+        assertEquals(expected, reset)
+    }
+
     private fun testPlan(mainDataUsed: Long = 0L): DataPlan = DataPlan(
         hashedSubscriberID = "hash",
         encryptedSubscriberID = "subscriber",
@@ -152,10 +176,6 @@ class DataPlanManagerTest {
                 plans.forEach { updated[it.hashedSubscriberID] = it }
                 updated.values.toList()
             }
-        }
-
-        override suspend fun delete(hashedID: String) {
-            plans.update { current -> current.filterNot { it.hashedSubscriberID == hashedID } }
         }
     }
 }

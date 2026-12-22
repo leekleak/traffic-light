@@ -67,9 +67,6 @@ interface DataPlanDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addAll(plans: List<DataPlan>)
-
-    @Query("DELETE FROM dataplan WHERE hashedSubscriberID = :hashedID")
-    suspend fun delete(hashedID: String)
 }
 
 class Converters {

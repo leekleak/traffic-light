@@ -14,7 +14,7 @@ interface ShizukuServicesProvider {
 suspend fun updateSimDataBasic(dataPlanManager: DataPlanManager) {
     val plans = dataPlanManager.getPlans()
     val newPlans = plans.map { it.copy(simIndex = if (it.decryptedID == null) 0 else -1) }
-    if (plans.count { it.simIndex >= 0 } == 0) {
+    if (newPlans.none { it.simIndex >= 0 }) {
         dataPlanManager.createPlan(
             plainSubscriberID = null,
             simIndex = 0,

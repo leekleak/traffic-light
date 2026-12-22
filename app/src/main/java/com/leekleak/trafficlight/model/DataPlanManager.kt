@@ -64,9 +64,17 @@ class DataPlanManager(
         )
     }
 
-    suspend fun deletePlan(hashedSubscriberID: String) = dataMutex.withLock {
+    suspend fun resetPlan(hashedSubscriberID: String) = dataMutex.withLock {
+        val plan = dao.getByHash(hashedSubscriberID) ?: return@withLock
         invalidateSnapshot(hashedSubscriberID)
-        dao.delete(hashedSubscriberID)
+        dao.add(
+            DataPlan(
+                hashedSubscriberID = plan.hashedSubscriberID,
+                encryptedSubscriberID = plan.encryptedSubscriberID,
+                simIndex = plan.simIndex,
+                carrierName = plan.carrierName
+            )
+        )
     }
 
     suspend fun saveConfiguredPlan(plan: DataPlan): DataPlan = dataMutex.withLock {

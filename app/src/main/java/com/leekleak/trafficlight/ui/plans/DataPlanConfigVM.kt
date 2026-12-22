@@ -114,8 +114,7 @@ class DataPlanConfigVM (
 
     fun resetPlan() {
         viewModelScope.launch(Dispatchers.IO) {
-            dataPlanManager.deletePlan(newPlan.value.hashedSubscriberID)
-            shizukuServicesProvider.updateSimData()
+            dataPlanManager.resetPlan(newPlan.value.hashedSubscriberID)
         }
     }
 
