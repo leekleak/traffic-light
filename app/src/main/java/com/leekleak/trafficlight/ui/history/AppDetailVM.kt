@@ -19,6 +19,7 @@ import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.UsageBreakdown
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.model.AppManager
+import com.leekleak.trafficlight.model.AppManager.Companion.otherUsersApp
 import com.leekleak.trafficlight.model.DataUID
 import com.leekleak.trafficlight.model.DataUIDApp
 import com.leekleak.trafficlight.model.NetworkUsageManager
@@ -37,6 +38,7 @@ data class CustomQuery(
             return CustomQuery(
                 type = types.singleOrNull() ?: DataType.All,
                 direction = source.dataDirection,
+                state = source.dataState,
             )
         }
     }
@@ -101,7 +103,9 @@ class AppDetailVM(
 
     fun open(app: DataUID, dateParams: DateParams, primary: UsageQuery, secondary: UsageQuery) {
         val [start, end] = dateParams.getStartEnd()
-        customQuery.value = CustomQuery.from(primary, secondary)
+        val query = CustomQuery.from(primary, secondary)
+        // Other users' usage has no known state, so a state filter could only ever show zero
+        customQuery.value = if (app == otherUsersApp) query.copy(state = DataState.All) else query
         target.value = AppDetailTarget(app, start.toTimestamp(), end.toTimestamp())
     }
 

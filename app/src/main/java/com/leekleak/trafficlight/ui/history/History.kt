@@ -107,6 +107,7 @@ import com.leekleak.trafficlight.charts.model.BarValue
 import com.leekleak.trafficlight.charts.model.ScrollableBarMeta
 import com.leekleak.trafficlight.database.AppUsage
 import com.leekleak.trafficlight.database.DataDirection
+import com.leekleak.trafficlight.database.DataState
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DayUsage
 import com.leekleak.trafficlight.database.DirectionSplit
@@ -553,6 +554,13 @@ private fun LegendIcons(
                 tint = tint
             )
         }
+        AnimatedVisibility(usageQuery.dataState != DataState.All) {
+            Icon(
+                painter = painterResource(usageQuery.dataState.iconRes),
+                contentDescription = stringResource(usageQuery.dataState.labelRes),
+                tint = tint
+            )
+        }
         AnimatedVisibility(usageQuery.dataUID != allApp) {
             usageQuery.dataUID.GetIcon(Modifier.size(24.dp))
         }
@@ -707,6 +715,16 @@ fun RowScope.HistoryItemSettings(
             },
             selected = query.dataDirection,
             items = DataDirection.entries
+        )
+        FilterDropdownButton(
+            n = n,
+            enabled = query.dataType != DataType.None,
+            onSelect = {
+                updateQuery(n, query.copy(dataState = it))
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            selected = query.dataState,
+            items = DataState.entries
         )
 
         var showAppPicker by remember { mutableStateOf(false) }

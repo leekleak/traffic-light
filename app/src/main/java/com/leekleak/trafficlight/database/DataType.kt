@@ -70,7 +70,8 @@ interface LabelIconProvider {
 data class UsageQuery (
     val dataType: DataType,
     val dataDirection: DataDirection = DataDirection.Bidirectional,
-    val dataUID: DataUID = allApp
+    val dataUID: DataUID = allApp,
+    val dataState: DataState = DataState.All,
 ) {
     fun toString(context: Context): String {
         if (dataType == DataType.None) return context.getString(dataType.labelRes)
@@ -78,6 +79,8 @@ data class UsageQuery (
             add(context.getString(dataType.labelRes))
             if (dataDirection != DataDirection.Bidirectional)
                 add(context.getString(dataDirection.labelRes))
+            if (dataState != DataState.All)
+                add(context.getString(dataState.labelRes))
             if (dataUID.uidQuery != null)
                 add(dataUID.getName(context))
         }

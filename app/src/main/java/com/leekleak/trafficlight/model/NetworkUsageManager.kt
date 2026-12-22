@@ -66,6 +66,9 @@ data class UsagePeriod(
 fun List<UsagePeriod>.indexContaining(time: LocalDateTime): Int =
     indexOfLast { it.start <= time }.coerceAtLeast(0)
 
+private val NetworkStats.Bucket.dataState: DataState
+    get() = if (state == NetworkStats.Bucket.STATE_FOREGROUND) DataState.Foreground else DataState.Background
+
 class NetworkUsageManager(
     private var networkStatsManager: NetworkStatsManager,
     private val appManager: AppManager,
@@ -85,7 +88,7 @@ class NetworkUsageManager(
         subscriberId: String? = null,
         excludedApps: Set<Int> = emptySet(),
     ): Long {
-        return getNetworkDataForType(startStamp, endStamp, subscriberId, query.dataType).sumOf { usage ->
+        return getNetworkDataForType(startStamp, endStamp, subscriberId, query.dataType, query.dataState).sumOf { usage ->
             val uid = usage.uid
             when {
                 uid != null && uid in excludedApps -> 0L
@@ -102,10 +105,11 @@ class NetworkUsageManager(
         startStamp: Long,
         endStamp: Long,
         subscriberId: String?,
-        type: DataType
+        type: DataType,
+        state: DataState = DataState.All,
     ): List<UsageData> = coroutineScope {
         type.queryIndices
-            .map { async { getNetworkDataForIndex(startStamp, endStamp, subscriberId, it) } }
+            .map { async { getNetworkDataForIndex(startStamp, endStamp, subscriberId, it, state) } }
             .awaitAll()
             .flatten()
             .groupingBy { it.uid }
@@ -122,7 +126,8 @@ class NetworkUsageManager(
         startStamp: Long,
         endStamp: Long,
         subscriberId: String?,
-        queryIndex: Int
+        queryIndex: Int,
+        state: DataState,
     ): List<UsageData> = withContext(Dispatchers.IO) {
         val bucketsDeferred = async {
             val result = mutableListOf<UsageData>()
@@ -131,6 +136,7 @@ class NetworkUsageManager(
                 while (summary.hasNextBucket()) {
                     val bucket = NetworkStats.Bucket()
                     summary.getNextBucket(bucket)
+                    if (state != DataState.All && bucket.dataState != state) continue
                     map.merge(bucket.uid, UsageData(bucket.txBytes, bucket.rxBytes, bucket.uid)) { old, new ->
                         old.copy(upload = old.upload + new.upload, download = old.download + new.download)
                     }
@@ -139,6 +145,9 @@ class NetworkUsageManager(
             }
             result
         }
+
+        // The device total carries no foreground/background split, so there is nothing to reconcile against
+        if (state != DataState.All) return@withContext bucketsDeferred.await()
 
         val deviceTotalDeferred = async {
             try {
@@ -228,8 +237,8 @@ class NetworkUsageManager(
         query2: UsageQuery,
         subscriberId: String? = null
     ): TimespanUsage {
-        val usage1 = getNetworkDataForType(startStamp, endStamp, subscriberId, query1.dataType)
-        val usage2 = getNetworkDataForType(startStamp, endStamp, subscriberId, query2.dataType)
+        val usage1 = getNetworkDataForType(startStamp, endStamp, subscriberId, query1.dataType, query1.dataState)
+        val usage2 = getNetworkDataForType(startStamp, endStamp, subscriberId, query2.dataType, query2.dataState)
 
         val uids = usage1.map { it.uid }.union(usage2.map { it.uid }).union(specialUIDs).filterNotNull()
 
@@ -314,11 +323,7 @@ class NetworkUsageManager(
             while (summary.hasNextBucket()) {
                 summary.getNextBucket(bucket)
                 if (bucket.uid != uid) continue
-                val state = if (bucket.state == NetworkStats.Bucket.STATE_FOREGROUND) {
-                    DataState.Foreground
-                } else {
-                    DataState.Background
-                }
+                val state = bucket.dataState
                 cells.merge(UsageCell(type, Upload, state), bucket.txBytes) { old, new -> old + new }
                 cells.merge(UsageCell(type, Download, state), bucket.rxBytes) { old, new -> old + new }
             }
