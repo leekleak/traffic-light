@@ -1,0 +1,40 @@
+v4.0 is the largest Traffic Light yet (hopefully it will stay that way 😅). Almost every part of the app has received UI improvements small and large.
+
+
+Overlays:
+- See recent a graph of network speeds on an overlay
+- Track upload/download speeds outside the notification bar
+
+History:
+- Added hourly, weekly and monthly graphs
+- Added foreground/background usage filter
+- See a detailed usage breakdown for each app
+
+Data Plans:
+- Added daily activity graph.
+- Extras are now included in the daily budget
+- Multi-SIM tracking is now enabled automatically when Shizuku permission granted
+
+Other enhancements:
+- Added ability to select notification background color
+- Improved landscape and wide screen support
+- Battery optimization is now configured during setup
+- Removed supporter ads (from Google Play version)
+
+Bugfixes:
+- Fix data plans disappearing when Shizuku is stopped or fails to respond
+- Fix today's usage being subtracted twice from the daily budget
+- Fix zero-rated apps being counted in plan insights
+- Fix budget and safety warnings showing up for plans without a data limit
+- Fix plan configuration showing outdated or discarded changes when reopened
+- Fix plan usage not updating on unit change
+- Fix extras ignoring amounts with a decimal comma
+- Fix wrong reset day when switching from a custom plan to a monthly one
+- Fix date picker highlighting the wrong day in some time zones
+- Fix wrong SIM number when only the second slot is in use
+- Fix widgets and plan warnings getting stuck until the app is reopened
+- Fix last day of the month missing from monthly history
+- Fix top apps in overview missing recent usage
+- Fix speed being doubled when the app starts with a VPN connected
+- Fix crashes when connecting to Shizuku or revoking the usage permission
+- Many UI fixes
