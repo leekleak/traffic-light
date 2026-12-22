@@ -252,4 +252,5 @@
     <string name="all_states">All states</string>
     <string name="all_networks">All networks</string>
     <string name="custom_query">Custom query</string>
+    <string name="press_me">Press me!</string>
 </resources>

@@ -28,6 +28,7 @@ data class OverviewUiState(
     val topApps: List<AppUsage> = emptyList(),
     val plans: List<DataPlan> = emptyList(),
     val planSnapshots: Map<DataPlan, DataPlanSnapshot?> = emptyMap(),
+    val hintDismissed: Boolean = true,
 )
 
 class OverviewVM(
@@ -60,6 +61,7 @@ class OverviewVM(
         }
         val plans by dataPlanManager.activePlans.collectAsState(emptyList())
         val snapshots by dataPlanManager.snapshots.collectAsState()
+        val hintDismissed by appPreferenceRepo.overviewHintDismissed.collectAsState(true)
 
         OverviewUiState(
             query = query,
@@ -69,6 +71,7 @@ class OverviewVM(
             topApps = topApps,
             plans = plans,
             planSnapshots = plans.associateWith { snapshots[it.hashedSubscriberID] },
+            hintDismissed = hintDismissed,
         )
     }
 
@@ -89,6 +92,12 @@ class OverviewVM(
     fun setRange(range: OverviewRange) {
         viewModelScope.launch {
             appPreferenceRepo.setOverviewRange(range)
+        }
+    }
+
+    fun dismissHint() {
+        viewModelScope.launch {
+            appPreferenceRepo.setOverviewHintDismissed(true)
         }
     }
 

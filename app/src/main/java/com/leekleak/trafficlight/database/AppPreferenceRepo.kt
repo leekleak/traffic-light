@@ -111,6 +111,9 @@ class AppPreferenceRepo (
     val overviewRange: Flow<OverviewRange> = data.map { prefs -> prefs[OVERVIEW_RANGE]?.let { valueOfOrNull<OverviewRange>(it) } ?: OverviewRange.Today }.distinctUntilChanged()
     suspend fun setOverviewRange(value: OverviewRange) = dataStore.edit { it[OVERVIEW_RANGE] = value.name }
 
+    val overviewHintDismissed: Flow<Boolean> = data.map { it[OVERVIEW_HINT_DISMISSED] ?: false }.distinctUntilChanged()
+    suspend fun setOverviewHintDismissed(value: Boolean) = dataStore.edit { it[OVERVIEW_HINT_DISMISSED] = value }
+
     private companion object {
         private val NOTIFICATION = booleanPreferencesKey("notification")
         private val NOTIFICATION_TYPE = stringPreferencesKey("notification_type")
@@ -130,5 +133,6 @@ class AppPreferenceRepo (
         private val SHIZUKU_PERMISSION_GRANTED = booleanPreferencesKey("shizuku_tracking")
         private val OVERVIEW_DATA_TYPE = stringPreferencesKey("overview_data_type")
         private val OVERVIEW_RANGE = stringPreferencesKey("overview_range")
+        private val OVERVIEW_HINT_DISMISSED = booleanPreferencesKey("overview_hint_dismissed")
     }
 }

@@ -42,6 +42,7 @@ val navigationModule = module {
             refresh = viewModel::refresh,
             setDataType = viewModel::setDataType,
             setRange = viewModel::setRange,
+            dismissHint = viewModel::dismissHint,
         )
     }
     navigation<DataPlansKey> { key ->

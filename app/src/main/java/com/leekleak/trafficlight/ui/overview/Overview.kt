@@ -1,10 +1,16 @@
 package com.leekleak.trafficlight.ui.overview
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,26 +28,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.MaterialTheme.motionScheme
+import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -75,8 +90,9 @@ import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.ui.navigation.DataPlansKey
 import com.leekleak.trafficlight.ui.navigation.SettingsKey
 import com.leekleak.trafficlight.ui.plans.DataPlanCard
+import kotlinx.coroutines.delay
 import kotlin.math.ceil
-
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun Overview(
@@ -85,6 +101,7 @@ fun Overview(
     refresh: () -> Unit,
     setDataType: (DataType) -> Unit,
     setRange: (OverviewRange) -> Unit,
+    dismissHint: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     val isWidescreen = isWidescreenWindow()
@@ -122,7 +139,7 @@ fun Overview(
                     modifier = Modifier.widthIn(max = 400.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OverviewHero(uiState, setDataType, true)
+                    OverviewHero(uiState, setDataType, dismissHint, true)
                     OverviewRangeSelector(uiState, setRange)
                 }
                 Column(
@@ -133,7 +150,7 @@ fun Overview(
                 }
             }
         } else {
-            OverviewHero(uiState, setDataType, false)
+            OverviewHero(uiState, setDataType, dismissHint, false)
             OverviewRangeSelector(uiState, setRange)
             OverviewItems(navigator, uiState)
         }
@@ -145,6 +162,7 @@ fun Overview(
 private fun OverviewHero(
     uiState: OverviewUiState,
     setDataType: (DataType) -> Unit,
+    dismissHint: () -> Unit,
     isWidescreen: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -155,11 +173,22 @@ private fun OverviewHero(
     val range = uiState.range
     val graphUsage = uiState.graphUsage
 
+    var hintVisible by remember { mutableStateOf(false) }
+    val hintDismissed by rememberUpdatedState(uiState.hintDismissed)
+    val currentDismissHint by rememberUpdatedState(dismissHint)
+
+    LaunchedEffect(uiState.hintDismissed) {
+        if (!uiState.hintDismissed) delay(3.seconds)
+        hintVisible = !uiState.hintDismissed
+    }
+
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect { interaction ->
             when (interaction) {
                 is PressInteraction.Press -> {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    hintVisible = false
+                    if (!hintDismissed) currentDismissHint()
                 }
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -237,6 +266,18 @@ private fun OverviewHero(
                     transformOrigin = TransformOrigin(0.5f, 0f)
                 }
         ) {
+            PressHint(
+                visible = hintVisible,
+                isWifi = query.dataType == DataType.Wifi,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    // Drawn above the text without taking up space, so the text doesn't shift.
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
+                    },
+            )
+
             val string = DataSize(uiState.usage).formattedParts(extraPrecision = true)
 
             val width = 30f + 30f * pressProgress
@@ -302,6 +343,53 @@ private fun OverviewHero(
                     contentDescription = stringResource(R.string.wifi)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PressHint(
+    visible: Boolean,
+    isWifi: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val tailOrigin = TransformOrigin(0.5f, 1f)
+    val containerColor by animateColorAsState(
+        if (isWifi) colorScheme.tertiaryContainer else colorScheme.primaryContainer
+    )
+    val contentColor by animateColorAsState(
+        if (isWifi) colorScheme.onTertiaryContainer else colorScheme.onPrimaryContainer
+    )
+
+    val tailShape = remember { GenericShape { size, _ ->
+            lineTo(size.width, 0f)
+            lineTo(size.width / 2f, size.height)
+            close()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(motionScheme.defaultEffectsSpec()) +
+            scaleIn(motionScheme.defaultSpatialSpec(), transformOrigin = tailOrigin),
+        exit = fadeOut(motionScheme.fastEffectsSpec()) +
+            scaleOut(motionScheme.fastSpatialSpec(), transformOrigin = tailOrigin),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                modifier = Modifier
+                    .background(containerColor, CircleShape)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                text = stringResource(R.string.press_me),
+                color = contentColor,
+                style = typography.labelLarge,
+            )
+            Box(
+                Modifier
+                    .size(width = 16.dp, height = 8.dp)
+                    .background(containerColor, tailShape)
+            )
         }
     }
 }
