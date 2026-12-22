@@ -119,7 +119,7 @@ fun OverlayScreen(
                     SliderPreference(
                         modifierLabelText = Modifier.widthIn(min = 64.dp),
                         title = stringResource(R.string.overlay_spacing),
-                        icon = R.drawable.format_letter_spacing,
+                        icon = R.drawable.expand_rotated,
                         value = uiState.spacing.toLong(),
                         values = SpacingValues,
                         enabled = overlayEnabled,
