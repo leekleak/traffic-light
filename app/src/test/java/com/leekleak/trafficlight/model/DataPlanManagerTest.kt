@@ -1,60 +1,54 @@
 package com.leekleak.trafficlight.model
 
-import android.app.usage.NetworkStats
+import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.database.CryptoManager
 import com.leekleak.trafficlight.database.DataPlan
-import com.leekleak.trafficlight.database.DataPlanDao
+import com.leekleak.trafficlight.database.DataPlanExtra
 import com.leekleak.trafficlight.database.DataPlanSnapshot
-import io.mockk.coEvery
-import io.mockk.coVerify
+import com.leekleak.trafficlight.database.DataType
+import com.leekleak.trafficlight.testing.FakeDataPlanDao
+import com.leekleak.trafficlight.testing.FakeNetworkStats
+import com.leekleak.trafficlight.testing.TestClock
+import com.leekleak.trafficlight.testing.UtcRule
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.security.KeyStore
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DataPlanManagerTest {
+    @get:Rule val utc = UtcRule()
 
-    private lateinit var dao: FakeDataPlanDao
-    private lateinit var networkUsageManager: NetworkUsageManager
-    private lateinit var dataPlanManager: DataPlanManager
+    private val bucketStart = LocalDateTime.of(2023, 10, 15, 12, 0)
+    private val clock = TestClock(bucketStart.plusHours(1))
+    private val stats = FakeNetworkStats()
+    private val dao = FakeDataPlanDao()
+    private val dataPlanManager = DataPlanManager(dao, stats.networkUsageManager, clock)
 
     @Before
     fun setUp() {
-        networkUsageManager = mockk(relaxed = true)
-
-        val networkStats = mockk<NetworkStats>(relaxed = true)
-        every { networkStats.hasNextBucket() } returns false
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns networkStats
-        coEvery { networkUsageManager.getNetworkDataForType(any(), any(), any(), any()) } returns emptyList()
-
         mockkStatic(KeyStore::class)
         every { KeyStore.getInstance(any<String>()) } returns mockk(relaxed = true)
         mockkObject(CryptoManager)
         every { CryptoManager.decrypt(any()) } answers { firstArg() }
         every { CryptoManager.encrypt(any()) } answers { firstArg() }
         every { CryptoManager.hashIdentifier(any()) } answers { firstArg() }
-
-        dao = FakeDataPlanDao()
-        dataPlanManager = DataPlanManager(dao, networkUsageManager)
     }
 
     @After
@@ -84,23 +78,21 @@ class DataPlanManagerTest {
     }
 
     @Test
-    fun `getSnapshot reuses cache within ttl and refreshes after invalidation`() = runTest {
+    fun `getSnapshot is cached until it gets old or the plan changes`() = runTest {
         val plan = testPlan()
-        dao.add(plan)
+        suspend fun shownUsage(plan: DataPlan) = dataPlanManager.getSnapshot(plan).mainDataUsed
 
-        dataPlanManager.getSnapshot(plan)
-        dataPlanManager.getSnapshot(plan)
+        assertEquals(0L, shownUsage(plan))
 
-        coVerify(exactly = 1) {
-            networkUsageManager.getNetworkDataForType(any(), any(), any(), any())
-        }
+        recordUsage(clock.now, 100L)
+        assertEquals(0L, shownUsage(plan))
 
-        dataPlanManager.addPlan(plan.copy(mainDataUsed = 42L))
-        dataPlanManager.getSnapshot(plan.copy(mainDataUsed = 42L))
+        clock.now = clock.now.plusSeconds(6)
+        assertEquals(100L, shownUsage(plan))
 
-        coVerify(exactly = 2) {
-            networkUsageManager.getNetworkDataForType(any(), any(), any(), any())
-        }
+        val changed = plan.copy(mainDataUsed = 42L, lastUpdateStamp = bucketStart.toTimestamp())
+        dataPlanManager.addPlan(changed)
+        assertEquals(142L, shownUsage(changed))
     }
 
     @Test
@@ -132,6 +124,62 @@ class DataPlanManagerTest {
         assertEquals(expected, reset)
     }
 
+    @Test
+    fun `saved plan shows the entered usage when everything goes to the main plan`() = runTest {
+        recordUsage(clock.now, 300L)
+
+        assertSavedUsageIsShown(main = 5000L)
+        assertSavedUsageIsShown(main = 0L)
+        assertSavedUsageIsShown(main = 5000L, extra = 1000L)
+    }
+
+    @Test
+    fun `saved plan shows the entered usage when an extra has room for the recent usage`() = runTest {
+        recordUsage(clock.now, 300L)
+
+        assertSavedUsageIsShown(main = 5000L, extra = 0L)
+    }
+
+    @Test
+    fun `saved plan shows the entered usage when an extra has less room than the recent usage`() = runTest {
+        recordUsage(clock.now, 300L)
+
+        assertSavedUsageIsShown(main = 5000L, extra = 900L)
+    }
+
+    @Test
+    fun `usage after saving is added on top of the entered usage`() = runTest {
+        recordUsage(clock.now, 300L)
+        val saved = dataPlanManager.saveConfiguredPlan(enteredPlan(main = 5000L, extra = 900L))
+
+        recordUsage(bucketStart.plusHours(2), 150L)
+        clock.now = bucketStart.plusHours(5)
+        val snapshot = dataPlanManager.getSnapshot(saved)
+
+        assertEquals(1000L, snapshot.extras.single().dataUsed)
+        assertEquals(5050L, snapshot.mainDataUsed)
+    }
+
+    private suspend fun assertSavedUsageIsShown(main: Long, extra: Long? = null) {
+        val saved = dataPlanManager.saveConfiguredPlan(enteredPlan(main, extra))
+        val snapshot = dataPlanManager.getSnapshot(saved)
+
+        assertEquals(main to listOfNotNull(extra), snapshot.mainDataUsed to snapshot.extras.map { it.dataUsed })
+    }
+
+    private fun enteredPlan(main: Long, extra: Long?) = testPlan(mainDataUsed = main).copy(
+        mainDataSize = DataSize(10_000L),
+        extras = listOfNotNull(extra).map {
+            DataPlanExtra(
+                dataAmount = DataSize(1000L),
+                dataUsed = it,
+                startStamp = LocalDate.of(2023, 10, 1).toTimestamp(),
+                expiryStamp = LocalDate.of(2023, 11, 1).toTimestamp(),
+            )
+        },
+        lastUpdateStamp = bucketStart.toTimestamp(),
+    )
+
     private fun testPlan(mainDataUsed: Long = 0L): DataPlan = DataPlan(
         hashedSubscriberID = "hash",
         encryptedSubscriberID = "subscriber",
@@ -141,41 +189,6 @@ class DataPlanManagerTest {
         lastUpdateStamp = 0L
     )
 
-    private class FakeDataPlanDao : DataPlanDao {
-        val plans = MutableStateFlow<List<DataPlan>>(emptyList())
-
-        override suspend fun getAll(): List<DataPlan> = plans.value
-
-        override suspend fun getByHash(hashedID: String): DataPlan? =
-            plans.value.find { it.hashedSubscriberID == hashedID }
-
-        override val allPlansFlow: Flow<List<DataPlan>>
-            get() = plans.map { it.sortedBy { plan -> plan.simIndex } }
-
-        override val activePlansFlow: Flow<List<DataPlan>>
-            get() = allPlansFlow.map { plans -> plans.filter { it.simIndex != -1 } }
-
-        override fun getActivePlansWithNotificationsFlow(): Flow<List<DataPlan>> =
-            activePlansFlow.map { plans -> plans.filter { it.notification } }
-
-        override fun getActivePlansWithNotificationsCountFlow(): Flow<Int> =
-            getActivePlansWithNotificationsFlow().map { it.size }
-
-        override suspend fun getActivePlans(): List<DataPlan> =
-            plans.value.filter { it.simIndex != -1 }.sortedBy { it.simIndex }
-
-        override suspend fun add(dataPlan: DataPlan) {
-            plans.update { current ->
-                current.filterNot { it.hashedSubscriberID == dataPlan.hashedSubscriberID } + dataPlan
-            }
-        }
-
-        override suspend fun addAll(plans: List<DataPlan>) {
-            this.plans.update { current ->
-                val updated = current.associateBy { it.hashedSubscriberID }.toMutableMap()
-                plans.forEach { updated[it.hashedSubscriberID] = it }
-                updated.values.toList()
-            }
-        }
-    }
+    private fun recordUsage(at: LocalDateTime, bytes: Long) =
+        stats.record(DataType.Mobile, at, download = bytes, subscriberId = "subscriber")
 }

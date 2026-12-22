@@ -41,6 +41,7 @@ import com.leekleak.core.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -78,6 +79,12 @@ fun fromTimestamp(stamp: Long): LocalDateTime {
         ZoneId.systemDefault()
     )
 }
+
+/**
+ * Follows time zone changes while the app is running, unlike LocalDateTime.now(clock),
+ * which keeps using the zone the clock was created with.
+ */
+fun Clock.localNow(): LocalDateTime = fromTimestamp(millis())
 
 fun LocalTime.toLocaleHourString(is24HourFormat: Boolean, short: Boolean = false): String {
     val pattern = if (is24HourFormat){

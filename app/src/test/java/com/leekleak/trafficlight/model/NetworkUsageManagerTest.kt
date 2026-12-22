@@ -1,21 +1,18 @@
 package com.leekleak.trafficlight.model
 
-import android.app.usage.NetworkStats
-import android.app.usage.NetworkStatsManager
 import android.provider.Settings
+import com.leekleak.core.util.toTimestamp
 import com.leekleak.trafficlight.database.DataDirection
 import com.leekleak.trafficlight.database.DataState
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DirectionSplit
 import com.leekleak.trafficlight.database.UsageQuery
-import com.leekleak.core.util.toTimestamp
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.slot
+import com.leekleak.trafficlight.testing.FakeNetworkStats
+import com.leekleak.trafficlight.testing.UtcRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,137 +20,64 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.util.Collections
 import java.util.Locale
-import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class NetworkUsageManagerTest {
 
-    private lateinit var networkStatsManager: NetworkStatsManager
-    private lateinit var appManager: AppManager
-    private lateinit var networkUsageManager: NetworkUsageManager
+    @get:Rule val utc = UtcRule()
 
-    @Before
-    fun setUp() {
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
-        networkStatsManager = mockk(relaxed = true)
-        appManager = mockk(relaxed = true)
-        networkUsageManager = NetworkUsageManager(networkStatsManager, appManager)
+    private val stats = FakeNetworkStats()
+    private val networkUsageManager = stats.networkUsageManager
+
+    private val day = LocalDate.of(2023, 10, 1)
+    private val noon = day.atTime(12, 0)
+    private val start get() = day.toTimestamp()
+    private val end get() = day.plusDays(1).toTimestamp()
+
+    @Test
+    fun `totalDayUsage sums every app on that day`() = runTest {
+        stats.record(DataType.Mobile, noon, upload = 1000L, download = 2000L, uid = 1001)
+        stats.record(DataType.Mobile, noon, upload = 3000L, download = 4000L, uid = 1002)
+        stats.record(DataType.Mobile, noon.minusDays(1), upload = 9000L)
+        stats.record(DataType.Mobile, noon.plusDays(1), upload = 9000L)
+
+        assertEquals(10000L, networkUsageManager.totalDayUsage(UsageQuery(DataType.Mobile), day))
     }
 
     @Test
-    fun `totalDayUsage returns correct sum for given query`() = runTest {
-        val startDate = LocalDate.of(2023, 10, 1)
-        val dataUID = mockk<DataUID>()
-        every { dataUID.uid } returns 1001
-        every { dataUID.uidQuery } returns null
-        val query = UsageQuery(dataType = DataType.Mobile, dataDirection = DataDirection.Bidirectional, dataUID = dataUID)
-        
-        val mockSummary = mockk<NetworkStats>(relaxed = true)
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } returns mockSummary
-        
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockSummary.hasNextBucket() } answers { bucketCount < 2 }
-        every { mockSummary.getNextBucket(capture(bucketSlot)) } answers {
-            val bucket = bucketSlot.captured
-            if (bucketCount == 0) {
-                setBucketFields(bucket, uid = 1001, txBytes = 1000L, rxBytes = 2000L)
-            } else {
-                setBucketFields(bucket, uid = 1002, txBytes = 3000L, rxBytes = 4000L)
-            }
-            bucketCount++
-            true
-        }
+    fun `totalDayUsage filters by app and direction`() = runTest {
+        stats.record(DataType.Mobile, noon, upload = 1000L, download = 2000L, uid = 1001)
+        stats.record(DataType.Mobile, noon, upload = 3000L, download = 4000L, uid = 1002)
 
-        val result = networkUsageManager.totalDayUsage(query, startDate)
-        
-        // (1000 + 2000) + (3000 + 4000) = 10000
-        assertEquals(10000L, result)
-    }
+        val query = UsageQuery(DataType.Mobile, DataDirection.Download, DataUIDService(1001))
 
-    @Test
-    fun `totalDayUsage filters by UID when uidQuery is not null`() = runTest {
-        val startDate = LocalDate.of(2023, 10, 1)
-        val dataUID = mockk<DataUID>()
-        every { dataUID.uid } returns 1001
-        every { dataUID.uidQuery } returns 1001 
-        val query = UsageQuery(dataType = DataType.Mobile, dataDirection = DataDirection.Download, dataUID = dataUID)
-        
-        val mockSummary = mockk<NetworkStats>(relaxed = true)
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } returns mockSummary
-        
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockSummary.hasNextBucket() } answers { bucketCount < 2 }
-        every { mockSummary.getNextBucket(capture(bucketSlot)) } answers {
-            val bucket = bucketSlot.captured
-            if (bucketCount == 0) {
-                setBucketFields(bucket, uid = 1001, txBytes = 1000L, rxBytes = 2000L)
-            } else {
-                setBucketFields(bucket, uid = 1002, txBytes = 3000L, rxBytes = 4000L)
-            }
-            bucketCount++
-            true
-        }
-
-        val result = networkUsageManager.totalDayUsage(query, startDate)
-        
-        // Only uid 1001 rxBytes (Download) = 2000
-        assertEquals(2000L, result)
+        assertEquals(2000L, networkUsageManager.totalDayUsage(query, day))
     }
 
     @Test
     fun `getNetworkDataForType aggregates usage by UID`() = runTest {
-        val mockSummary = mockk<NetworkStats>(relaxed = true)
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } returns mockSummary
-        
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockSummary.hasNextBucket() } answers { bucketCount < 3 }
-        every { mockSummary.getNextBucket(capture(bucketSlot)) } answers {
-            val bucket = bucketSlot.captured
-            when (bucketCount) {
-                0 -> setBucketFields(bucket, uid = 1001, txBytes = 100L, rxBytes = 200L)
-                1 -> setBucketFields(bucket, uid = 1001, txBytes = 50L, rxBytes = 50L)
-                2 -> setBucketFields(bucket, uid = 1002, txBytes = 300L, rxBytes = 400L)
-            }
-            bucketCount++
-            true
-        }
+        stats.record(DataType.Mobile, noon, upload = 100L, download = 200L, uid = 1001, state = DataState.Foreground)
+        stats.record(DataType.Mobile, noon, upload = 50L, download = 50L, uid = 1001)
+        stats.record(DataType.Mobile, noon, upload = 300L, download = 400L, uid = 1002)
 
-        val result = networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.Mobile)
-        
+        val result = networkUsageManager.getNetworkDataForType(start, end, null, DataType.Mobile)
+
         assertEquals(2, result.size)
-        val usage1001 = result.find { it.uid == 1001 }
-        assertEquals(150L, usage1001?.upload)
-        assertEquals(250L, usage1001?.download)
+        val usage1001 = result.single { it.uid == 1001 }
+        assertEquals(150L, usage1001.upload)
+        assertEquals(250L, usage1001.download)
     }
 
     @Test
     fun `getNetworkDataForType merges both transports for all networks`() = runTest {
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
-            val isMobile = it.invocation.args[0] as Int in DataType.Mobile.queryIndices
-            val summary = mockk<NetworkStats>(relaxed = true)
-            var bucketCount = 0
-            every { summary.hasNextBucket() } answers { bucketCount < 2 }
-            every { summary.getNextBucket(any()) } answers {
-                val bucket = it.invocation.args[0] as NetworkStats.Bucket
-                when {
-                    bucketCount == 0 && isMobile -> setBucketFields(bucket, uid = 1001, txBytes = 1L, rxBytes = 2L)
-                    bucketCount == 0 -> setBucketFields(bucket, uid = 1001, txBytes = 10L, rxBytes = 20L)
-                    isMobile -> setBucketFields(bucket, uid = 1002, txBytes = 300L, rxBytes = 400L)
-                    else -> setBucketFields(bucket, uid = 1003, txBytes = 5000L, rxBytes = 6000L)
-                }
-                bucketCount++
-                true
-            }
-            summary
-        }
+        stats.record(DataType.Mobile, noon, upload = 1L, download = 2L, uid = 1001)
+        stats.record(DataType.Mobile, noon, upload = 300L, download = 400L, uid = 1002)
+        stats.record(DataType.Wifi, noon, upload = 10L, download = 20L, uid = 1001)
+        stats.record(DataType.Wifi, noon, upload = 5000L, download = 6000L, uid = 1003)
 
-        val result = networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.All)
+        val result = networkUsageManager.getNetworkDataForType(start, end, null, DataType.All)
 
         assertEquals(setOf(1001, 1002, 1003), result.map { it.uid }.toSet())
         val shared = result.single { it.uid == 1001 }
@@ -161,15 +85,15 @@ class NetworkUsageManagerTest {
         assertEquals(22L, shared.download)
         assertEquals(700L, result.single { it.uid == 1002 }.total)
         assertEquals(11000L, result.single { it.uid == 1003 }.total)
-        assertEquals(emptyList<UsageData>(), networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.None))
+        assertEquals(emptyList<UsageData>(), networkUsageManager.getNetworkDataForType(start, end, null, DataType.None))
     }
 
     @Test
     fun `getAllAppUsage totals cover every app without a filter`() = runTest {
-        mockTwoAppsPerTransport()
+        recordTwoAppsPerTransport()
 
         val usage = networkUsageManager.getAllAppUsage(
-            0, 1000, UsageQuery(DataType.Mobile), UsageQuery(DataType.Wifi, DataDirection.Upload)
+            start, end, UsageQuery(DataType.Mobile), UsageQuery(DataType.Wifi, DataDirection.Upload)
         )
 
         assertEquals(1003L, usage.totalUsage.usage.usage1)
@@ -180,10 +104,10 @@ class NetworkUsageManagerTest {
 
     @Test
     fun `getAllAppUsage totals only count the filtered app`() = runTest {
-        mockTwoAppsPerTransport()
+        recordTwoAppsPerTransport()
 
         val usage = networkUsageManager.getAllAppUsage(
-            0, 1000, UsageQuery(DataType.Mobile, dataUID = DataUIDService(1001)), UsageQuery(DataType.None)
+            start, end, UsageQuery(DataType.Mobile, dataUID = DataUIDService(1001)), UsageQuery(DataType.None)
         )
 
         assertEquals(3L, usage.totalUsage.usage.usage1)
@@ -194,11 +118,11 @@ class NetworkUsageManagerTest {
 
     @Test
     fun `getAllAppUsage applies each query's own app filter`() = runTest {
-        mockTwoAppsPerTransport()
+        recordTwoAppsPerTransport()
 
         val usage = networkUsageManager.getAllAppUsage(
-            0,
-            1000,
+            start,
+            end,
             UsageQuery(DataType.Mobile, dataUID = DataUIDService(1001)),
             UsageQuery(DataType.Wifi, DataDirection.Download, DataUIDService(1002)),
         )
@@ -208,49 +132,22 @@ class NetworkUsageManagerTest {
         assertEquals(DirectionSplit(upload = 4000L, download = 6000L), usage.split2)
     }
 
-    private fun mockTwoAppsPerTransport() {
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
-            val scale = if (it.invocation.args[0] as Int in DataType.Mobile.queryIndices) 1L else 10L
-            val summary = mockk<NetworkStats>(relaxed = true)
-            var bucketCount = 0
-            every { summary.hasNextBucket() } answers { bucketCount < 2 }
-            every { summary.getNextBucket(any()) } answers {
-                val bucket = it.invocation.args[0] as NetworkStats.Bucket
-                if (bucketCount == 0) {
-                    setBucketFields(bucket, uid = 1001, txBytes = 1L * scale, rxBytes = 2L * scale)
-                } else {
-                    setBucketFields(bucket, uid = 1002, txBytes = 400L * scale, rxBytes = 600L * scale)
-                }
-                bucketCount++
-                true
-            }
-            summary
-        }
+    private fun recordTwoAppsPerTransport() {
+        stats.record(DataType.Mobile, noon, upload = 1L, download = 2L, uid = 1001)
+        stats.record(DataType.Mobile, noon, upload = 400L, download = 600L, uid = 1002)
+        stats.record(DataType.Wifi, noon, upload = 10L, download = 20L, uid = 1001)
+        stats.record(DataType.Wifi, noon, upload = 4000L, download = 6000L, uid = 1002)
     }
 
     @Test
     fun `getAppUsageBreakdown splits one uid by type, direction and state`() = runTest {
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
-            val isMobile = it.invocation.args[0] as Int in DataType.Mobile.queryIndices
-            val summary = mockk<NetworkStats>(relaxed = true)
-            var bucketCount = 0
-            every { summary.hasNextBucket() } answers { bucketCount < 4 }
-            every { summary.getNextBucket(any()) } answers {
-                val bucket = it.invocation.args[0] as NetworkStats.Bucket
-                val scale = if (isMobile) 1L else 10L
-                when (bucketCount) {
-                    0 -> setBucketFields(bucket, uid = 1001, txBytes = 1L * scale, rxBytes = 2L * scale, state = NetworkStats.Bucket.STATE_FOREGROUND)
-                    1 -> setBucketFields(bucket, uid = 1001, txBytes = 100L * scale, rxBytes = 200L * scale)
-                    2 -> setBucketFields(bucket, uid = 1001, txBytes = 100L * scale, rxBytes = 200L * scale)
-                    3 -> setBucketFields(bucket, uid = 1002, txBytes = 7000L, rxBytes = 7000L, state = NetworkStats.Bucket.STATE_FOREGROUND)
-                }
-                bucketCount++
-                true
-            }
-            summary
+        for ([type, scale] in listOf(DataType.Mobile to 1L, DataType.Wifi to 10L)) {
+            stats.record(type, noon, upload = 1L * scale, download = 2L * scale, uid = 1001, state = DataState.Foreground)
+            stats.record(type, noon, upload = 200L * scale, download = 400L * scale, uid = 1001)
+            stats.record(type, noon, upload = 7000L, download = 7000L, uid = 1002, state = DataState.Foreground)
         }
 
-        val breakdown = networkUsageManager.getAppUsageBreakdown(1001, 0, 1000)
+        val breakdown = networkUsageManager.getAppUsageBreakdown(1001, start, end)
 
         assertEquals(true, breakdown.stateKnown)
         assertEquals(603L, breakdown.usage(DataType.Mobile))
@@ -266,14 +163,12 @@ class NetworkUsageManagerTest {
 
     @Test
     fun `getAppUsageBreakdown has no state split for other users`() = runTest {
-        val summary = mockk<NetworkStats>(relaxed = true)
-        every { summary.hasNextBucket() } returns false
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } returns summary
-        every { networkStatsManager.querySummaryForDevice(any(), any(), any(), any()) } answers {
-            NetworkStats.Bucket().also { setBucketFields(it, uid = 0, txBytes = 30L, rxBytes = 50L) }
+        for (type in listOf(DataType.Mobile, DataType.Wifi)) {
+            stats.record(type, noon, upload = 7000L, download = 7000L, uid = 1001)
+            stats.record(type, noon, upload = 30L, download = 50L, uid = null)
         }
 
-        val breakdown = networkUsageManager.getAppUsageBreakdown(AppManager.UID_OTHER_USERS, 0, 1000)
+        val breakdown = networkUsageManager.getAppUsageBreakdown(AppManager.UID_OTHER_USERS, start, end)
 
         assertEquals(false, breakdown.stateKnown)
         assertEquals(80L, breakdown.usage(DataType.Mobile))
@@ -285,11 +180,11 @@ class NetworkUsageManagerTest {
 
     @Test
     fun `getAllAppUsage applies each query's own state filter`() = runTest {
-        mockForegroundAndBackgroundUsage()
+        recordForegroundAndBackgroundUsage()
 
         val usage = networkUsageManager.getAllAppUsage(
-            0,
-            1000,
+            start,
+            end,
             UsageQuery(DataType.Mobile, dataState = DataState.Foreground),
             UsageQuery(DataType.Mobile, dataState = DataState.Background),
         )
@@ -305,73 +200,44 @@ class NetworkUsageManagerTest {
     }
 
     @Test
-    fun `state filter leaves out usage only known from the device total`() = runTest {
-        mockForegroundAndBackgroundUsage()
+    fun `usage only known from the device total belongs to other users and has no state`() = runTest {
+        recordForegroundAndBackgroundUsage()
 
-        fun List<UsageData>.uids() = map { it.uid }.toSet()
-        val all = networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.Mobile)
-        val foreground = networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.Mobile, DataState.Foreground)
-        val background = networkUsageManager.getNetworkDataForType(0, 1000, null, DataType.Mobile, DataState.Background)
+        suspend fun usageByUid(state: DataState) =
+            networkUsageManager.getNetworkDataForType(start, end, null, DataType.Mobile, state)
+                .associate { it.uid to it.total }
 
-        assertEquals(setOf(1001, 1002, AppManager.UID_OTHER_USERS), all.uids())
-        assertEquals(setOf(1001, 1002), foreground.uids())
-        assertEquals(setOf(1001), background.uids())
+        assertEquals(mapOf(1001 to 303L, 1002 to 30L, AppManager.UID_OTHER_USERS to 5000L), usageByUid(DataState.All))
+        assertEquals(mapOf(1001 to 3L, 1002 to 30L), usageByUid(DataState.Foreground))
+        assertEquals(mapOf(1001 to 300L), usageByUid(DataState.Background))
     }
 
     @Test
     fun `totalUsage combines state, direction and app filters`() = runTest {
-        mockForegroundAndBackgroundUsage()
+        recordForegroundAndBackgroundUsage()
 
         val query = UsageQuery(DataType.Mobile, DataDirection.Download, DataUIDService(1001), DataState.Foreground)
 
-        assertEquals(2L, networkUsageManager.totalUsage(query, 0, 1000))
-        assertEquals(200L, networkUsageManager.totalUsage(query.copy(dataState = DataState.Background), 0, 1000))
-        assertEquals(202L, networkUsageManager.totalUsage(query.copy(dataState = DataState.All), 0, 1000))
+        assertEquals(2L, networkUsageManager.totalUsage(query, start, end))
+        assertEquals(200L, networkUsageManager.totalUsage(query.copy(dataState = DataState.Background), start, end))
+        assertEquals(202L, networkUsageManager.totalUsage(query.copy(dataState = DataState.All), start, end))
     }
 
-    private fun mockForegroundAndBackgroundUsage() {
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } answers {
-            val summary = mockk<NetworkStats>(relaxed = true)
-            var bucketCount = 0
-            every { summary.hasNextBucket() } answers { bucketCount < 3 }
-            every { summary.getNextBucket(any()) } answers {
-                val bucket = it.invocation.args[0] as NetworkStats.Bucket
-                when (bucketCount) {
-                    0 -> setBucketFields(bucket, uid = 1001, txBytes = 1L, rxBytes = 2L, state = NetworkStats.Bucket.STATE_FOREGROUND)
-                    1 -> setBucketFields(bucket, uid = 1001, txBytes = 100L, rxBytes = 200L)
-                    2 -> setBucketFields(bucket, uid = 1002, txBytes = 10L, rxBytes = 20L, state = NetworkStats.Bucket.STATE_FOREGROUND)
-                }
-                bucketCount++
-                true
-            }
-            summary
-        }
-        every { networkStatsManager.querySummaryForDevice(any(), any(), any(), any()) } answers {
-            NetworkStats.Bucket().also { setBucketFields(it, uid = 0, txBytes = 5000L, rxBytes = 5000L) }
-        }
+    private fun recordForegroundAndBackgroundUsage() {
+        stats.record(DataType.Mobile, noon, upload = 1L, download = 2L, uid = 1001, state = DataState.Foreground)
+        stats.record(DataType.Mobile, noon, upload = 100L, download = 200L, uid = 1001)
+        stats.record(DataType.Mobile, noon, upload = 10L, download = 20L, uid = 1002, state = DataState.Foreground)
+        stats.record(DataType.Mobile, noon, upload = 2000L, download = 3000L, uid = null)
     }
 
     @Test
     fun `daysUsage returns one value per day`() = runTest {
-        val startDate = LocalDate.of(2023, 10, 1)
-        val endDate = LocalDate.of(2023, 10, 2)
-        val query1 = UsageQuery(DataType.Mobile)
-        
-        val mockSummary = mockk<NetworkStats>(relaxed = true)
-        every { networkStatsManager.querySummary(any(), any(), any(), any()) } returns mockSummary
-        
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockSummary.hasNextBucket() } answers { bucketCount < 1 }
-        every { mockSummary.getNextBucket(capture(bucketSlot)) } answers {
-            setBucketFields(bucketSlot.captured, uid = 1001, txBytes = 500L, rxBytes = 500L)
-            bucketCount++
-            true
-        }
+        stats.record(DataType.Mobile, noon, upload = 500L, download = 500L)
+        stats.record(DataType.Mobile, noon.plusDays(2), upload = 100L, download = 200L)
 
-        val result = networkUsageManager.daysUsage(startDate, endDate, query1)
-        assertEquals(1, result.size)
-        assertEquals(1000L, result[0].y1)
+        val result = networkUsageManager.daysUsage(day, day.plusDays(3), UsageQuery(DataType.Mobile))
+
+        assertEquals(listOf(1000L, 0L, 300L), result.map { it.y1 })
     }
 
     @Test
@@ -484,34 +350,19 @@ class NetworkUsageManagerTest {
     }
 
     @Test
-    fun `periodUsage queries both series over the period bounds`() = runTest {
-        val period = networkUsageManager.weekPeriods(LocalDate.of(2023, 10, 2), LocalDate.of(2023, 10, 3))[0]
-        val query1 = UsageQuery(DataType.Mobile)
-        val query2 = UsageQuery(DataType.Wifi)
-
-        // Both series are queried concurrently on IO threads
-        val starts = Collections.synchronizedList(mutableListOf<Long>())
-        val ends = Collections.synchronizedList(mutableListOf<Long>())
-        every { networkStatsManager.querySummary(any(), any(), capture(starts), capture(ends)) } answers {
-            val queryIndex = it.invocation.args[0] as Int
-            val summary = mockk<NetworkStats>(relaxed = true)
-            var consumed = false
-            every { summary.hasNextBucket() } answers { !consumed }
-            every { summary.getNextBucket(any()) } answers {
-                val bytes = if (queryIndex in DataType.Mobile.queryIndices) 500L else 50L
-                setBucketFields(it.invocation.args[0] as NetworkStats.Bucket, uid = 1001, txBytes = bytes, rxBytes = bytes)
-                consumed = true
-                true
-            }
-            summary
+    fun `periodUsage counts both series within the period only`() = runTest {
+        val week = networkUsageManager.weekPeriods(LocalDate.of(2023, 10, 2), LocalDate.of(2023, 10, 3))[0]
+        for ([type, bytes] in listOf(DataType.Mobile to 500L, DataType.Wifi to 50L)) {
+            stats.record(type, week.start, upload = bytes)
+            stats.record(type, week.end.minusHours(1), download = bytes)
+            stats.record(type, week.start.minusHours(1), upload = 9000L)
+            stats.record(type, week.end, upload = 9000L)
         }
 
-        val value = networkUsageManager.periodUsage(period, query1, query2)
+        val value = networkUsageManager.periodUsage(week, UsageQuery(DataType.Mobile), UsageQuery(DataType.Wifi))
 
         assertEquals(1000L, value.y1)
         assertEquals(100L, value.y2)
-        assertEquals(setOf(period.start.toTimestamp()), starts.toSet())
-        assertEquals(setOf(period.end.toTimestamp()), ends.toSet())
     }
 
     @Test
@@ -522,37 +373,5 @@ class NetworkUsageManagerTest {
 
         assertEquals(0L, value.y1)
         assertEquals(0L, value.y2)
-    }
-
-    /**
-     * Helper to set private/final fields on NetworkStats.Bucket using reflection.
-     * This is necessary because Robolectric's shadow for Bucket doesn't always expose 
-     * setters for all fields across all SDK versions.
-     */
-    private fun setBucketFields(
-        bucket: NetworkStats.Bucket,
-        uid: Int,
-        txBytes: Long,
-        rxBytes: Long,
-        startTime: Long = 0,
-        endTime: Long = 0,
-        state: Int = NetworkStats.Bucket.STATE_DEFAULT,
-    ) {
-        val fields = NetworkStats.Bucket::class.java.declaredFields
-        fields.forEach { field ->
-            field.isAccessible = true
-            try {
-                when (field.name) {
-                    "uid", "mUid" -> field.set(bucket, uid)
-                    "txBytes", "mTxBytes" -> field.set(bucket, txBytes)
-                    "rxBytes", "mRxBytes" -> field.set(bucket, rxBytes)
-                    "state", "mState" -> field.set(bucket, state)
-                    "startTimeStamp", "mStartTimeStamp", "mBeginTimeStamp" -> field.set(bucket, startTime)
-                    "endTimeStamp", "mEndTimeStamp" -> field.set(bucket, endTime)
-                }
-            } catch (e: Exception) {
-                // Ignore if field doesn't exist in this Android version
-            }
-        }
     }
 }

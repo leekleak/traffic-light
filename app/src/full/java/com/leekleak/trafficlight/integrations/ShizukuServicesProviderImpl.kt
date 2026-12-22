@@ -41,17 +41,19 @@ class ShizukuServicesProviderImpl(
         if (!granted) {
             updateSimDataBasic(dataPlanManager)
         } else if (running) {
-            val infos = getSubscriptionInfos()?.sortedBy { it.simSlotIndex } ?: return
-            val activeSubscriberIDs = infos.map { getSubscriberID(it.subscriptionId) }
+            val activeSims = (getSubscriptionInfos() ?: return)
+                .sortedBy { it.simSlotIndex }
+                .map { info -> getSubscriberID(info.subscriptionId) to info }
             val plans = dataPlanManager.getPlans().map { plan ->
-                plan.copy(simIndex = activeSubscriberIDs.indexOf(plan.decryptedID))
+                val info = activeSims.find { [id, _] -> id == plan.decryptedID }?.second
+                plan.copy(simIndex = info?.simSlotIndex ?: -1)
             }
-            activeSubscriberIDs.forEachIndexed { index, activeID ->
+            activeSims.forEach { [activeID, info] ->
                 if (activeID !in plans.map { it.decryptedID } && activeID != null) {
                     dataPlanManager.createPlan(
                         plainSubscriberID = activeID,
-                        simIndex = infos[index].simSlotIndex,
-                        carrierName = infos[index].carrierName?.toString() ?: ""
+                        simIndex = info.simSlotIndex,
+                        carrierName = info.carrierName?.toString() ?: ""
                     )
                 }
             }

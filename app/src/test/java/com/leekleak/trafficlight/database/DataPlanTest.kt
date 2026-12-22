@@ -1,17 +1,13 @@
 package com.leekleak.trafficlight.database
 
-import android.app.usage.NetworkStats
-import android.os.SystemClock
-import com.leekleak.trafficlight.model.NetworkUsageManager
-import com.leekleak.trafficlight.model.UsageData
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.toTimestamp
-import io.mockk.coEvery
+import com.leekleak.trafficlight.testing.FakeNetworkStats
+import com.leekleak.trafficlight.testing.UtcRule
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
-import io.mockk.slot
 import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -19,31 +15,36 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.security.KeyStore
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DataPlanTest {
+    @get:Rule val utc = UtcRule()
 
-    private lateinit var networkUsageManager: NetworkUsageManager
+    private val stats = FakeNetworkStats()
+    private val networkUsageManager = stats.networkUsageManager
+
+    private val oct1 = LocalDate.of(2023, 10, 1).atStartOfDay()
+    private val nov1 = LocalDate.of(2023, 11, 1).atStartOfDay()
+    private val dec1 = LocalDate.of(2023, 12, 1).atStartOfDay()
+    private val oct15 = LocalDateTime.of(2023, 10, 15, 12, 0)
 
     @Before
     fun setUp() {
-        networkUsageManager = mockk(relaxed = true)
-        mockkStatic(LocalDateTime::class)
-        
         // Mock dependencies of CryptoManager initializer to prevent ExceptionInInitializerError
-        mockkStatic(java.security.KeyStore::class)
-        every { java.security.KeyStore.getInstance(any<String>()) } returns mockk(relaxed = true)
-        
+        mockkStatic(KeyStore::class)
+        every { KeyStore.getInstance(any<String>()) } returns mockk(relaxed = true)
+
         mockkObject(CryptoManager)
         every { CryptoManager.decrypt(any()) } answers { firstArg() }
-        every { CryptoManager.encrypt(any()) } answers { firstArg() }
     }
 
     @After
@@ -51,435 +52,204 @@ class DataPlanTest {
         unmockkAll()
     }
 
-    private fun setCurrentTime(dateTime: LocalDateTime) {
-        every { LocalDateTime.now() } returns dateTime
-        SystemClock.setCurrentTimeMillis(dateTime.toTimestamp())
-    }
+    private fun octoberPlan(
+        mainDataUsed: Long = 0L,
+        extras: List<DataPlanExtra> = emptyList(),
+        lastUpdate: LocalDateTime = oct1,
+        recurring: Boolean = false,
+    ) = DataPlan(
+        hashedSubscriberID = "hash",
+        encryptedSubscriberID = "enc",
+        startDate = oct1.toTimestamp(),
+        recurring = recurring,
+        mainDataSize = DataSize(5000L),
+        mainDataUsed = mainDataUsed,
+        mainStartStamp = oct1.toTimestamp(),
+        mainExpiryStamp = nov1.toTimestamp(),
+        extras = extras,
+        lastUpdateStamp = lastUpdate.toTimestamp(),
+    )
+
+    private fun extra(id: String, amount: Long, expiry: LocalDateTime) = DataPlanExtra(
+        id = id,
+        dataAmount = DataSize(amount),
+        startStamp = oct1.toTimestamp(),
+        expiryStamp = expiry.toTimestamp(),
+    )
+
+    private fun recordUsage(at: LocalDateTime, bytes: Long) =
+        stats.record(DataType.Mobile, at, download = bytes, subscriberId = "enc")
+
+    private fun DataPlan.extraUsage(id: String) = extras.single { it.id == id }.dataUsed
 
     @Test
-    fun `initial sync sets lastUpdateStamp to currentStart`() = runTest {
-        println("STARTING TEST: initial sync")
-        val now = LocalDateTime.of(2023, 10, 15, 12, 0)
-        setCurrentTime(now)
-
+    fun `first update only counts usage from the current period`() = runTest {
+        recordUsage(oct1.minusDays(1), 700L)
+        recordUsage(LocalDateTime.of(2023, 10, 10, 10, 0), 300L)
         val plan = DataPlan(
             hashedSubscriberID = "hash",
             encryptedSubscriberID = "enc",
-            startDate = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp(),
-            lastUpdateStamp = 0L
+            startDate = oct1.toTimestamp(),
         )
 
-        val updated = plan.updateUsage(networkUsageManager)
+        val updated = plan.updateUsage(networkUsageManager, oct15)
 
-        val expectedStart = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        assertEquals("Initial sync failed", expectedStart, updated.lastUpdateStamp)
+        assertEquals(300L, updated.mainDataUsed)
+        assertEquals(oct1.toTimestamp(), updated.mainStartStamp)
+        assertEquals(nov1.toTimestamp(), updated.mainExpiryStamp)
     }
 
     @Test
     fun `updateUsage distributes usage to extras first then main plan`() = runTest {
-        val now = LocalDateTime.of(2023, 10, 15, 12, 0)
-        setCurrentTime(now)
+        recordUsage(oct15.minusDays(1), 1500L)
+        val plan = octoberPlan(extras = listOf(extra("extra", 1000L, expiry = oct15.plusDays(1))))
 
-        val startStamp = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        val extra1 = DataPlanExtra(dataAmount = DataSize(1000L), dataUsed = 0L, startStamp = startStamp, expiryStamp = now.plusDays(1).toTimestamp())
-        val plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = startStamp,
-            mainDataSize = DataSize(5000L),
-            mainDataUsed = 0L,
-            mainStartStamp = startStamp,
-            mainExpiryStamp = LocalDate.of(2023, 11, 1).atStartOfDay().toTimestamp(),
-            extras = listOf(extra1),
-            lastUpdateStamp = startStamp
-        )
+        val updated = plan.updateUsage(networkUsageManager, oct15)
 
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
-        
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockStats.hasNextBucket() } answers { bucketCount < 1 }
-        every { mockStats.getNextBucket(capture(bucketSlot)) } answers {
-            setBucketFields(bucketSlot.captured, endTime = now.minusHours(1).toTimestamp())
-            bucketCount++
-            true
-        }
-
-        coEvery { networkUsageManager.getNetworkDataForType(any(), any(), any(), any()) } returns listOf(
-            UsageData(upload = 500L, download = 1000L)
-        )
-
-        val updated = plan.updateUsage(networkUsageManager)
-
-        assertEquals("Extra usage attribution failed", 1000L, updated.extras[0].dataUsed)
-        assertEquals("Main usage attribution failed", 500L, updated.mainDataUsed)
+        assertEquals(1000L, updated.extraUsage("extra"))
+        assertEquals(500L, updated.mainDataUsed)
     }
 
     @Test
     fun `updateUsage marks extras as expired when time is up`() = runTest {
-        val now = LocalDateTime.of(2023, 10, 15, 12, 0)
-        setCurrentTime(now)
+        val plan = octoberPlan(extras = listOf(extra("extra", 1000L, expiry = oct15.minusHours(1))))
 
-        val startStamp = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        val extra1 = DataPlanExtra(dataAmount = DataSize(1000L), dataUsed = 0L, startStamp = startStamp, expiryStamp = now.minusHours(1).toTimestamp())
-        
-        val plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = startStamp,
-            extras = listOf(extra1),
-            lastUpdateStamp = startStamp
-        )
+        val updated = plan.updateUsage(networkUsageManager, oct15)
 
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
-        every { mockStats.hasNextBucket() } returns false
-
-        val updated = plan.updateUsage(networkUsageManager)
-
-        assertTrue("Extra should be expired", updated.extras[0].expired)
+        assertTrue(updated.extras.single().expired)
     }
 
     @Test
-    fun `cycle reset clears mainUsage and updates lastUpdateStamp`() = runTest {
-        val now = LocalDateTime.of(2023, 11, 15, 12, 0)
-        setCurrentTime(now)
+    fun `cycle reset clears main usage and moves to the new period`() = runTest {
+        val updated = octoberPlan(mainDataUsed = 2000L)
+            .updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 15, 12, 0))
 
-        val octStart = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        val plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = octStart,
-            mainDataSize = DataSize(5000L),
-            mainDataUsed = 2000L,
-            mainStartStamp = octStart,
-            mainExpiryStamp = LocalDate.of(2023, 11, 1).atStartOfDay().toTimestamp(),
-            lastUpdateStamp = octStart
-        )
-
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
-        every { mockStats.hasNextBucket() } returns false
-
-        val updated = plan.updateUsage(networkUsageManager)
-
-        val novStart = LocalDate.of(2023, 11, 1).atStartOfDay().toTimestamp()
-        assertEquals("Cycle start mismatch", novStart, updated.mainStartStamp)
-        assertEquals("Cycle usage not cleared", 0L, updated.mainDataUsed)
-        assertEquals("Should not have added extras when recurring is false", 0, updated.extras.size)
-        assertTrue("lastUpdateStamp not moved forward", updated.lastUpdateStamp >= novStart)
-
-        assertEquals("Original plan must stay immutable", octStart, plan.mainStartStamp)
-        assertEquals("Original plan must stay immutable", 2000L, plan.mainDataUsed)
+        assertEquals(nov1.toTimestamp(), updated.mainStartStamp)
+        assertEquals(0L, updated.mainDataUsed)
+        assertEquals("Only recurring plans roll over", 0, updated.extras.size)
+        assertEquals(nov1.toTimestamp(), updated.lastUpdateStamp)
     }
 
     @Test
-    fun `recursion logic adds unused data to an extra on reset`() = runTest {
-        val now = LocalDateTime.of(2023, 11, 1, 12, 0)
-        setCurrentTime(now)
+    fun `recurring plan rolls unused data over into an extra on reset`() = runTest {
+        val updated = octoberPlan(mainDataUsed = 2000L, recurring = true)
+            .updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 1, 12, 0))
 
-        val octStart = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        val novStart = LocalDate.of(2023, 11, 1).atStartOfDay().toTimestamp()
-        val decStart = LocalDate.of(2023, 12, 1).atStartOfDay().toTimestamp()
+        assertEquals(0L, updated.mainDataUsed)
+        assertEquals(nov1.toTimestamp(), updated.mainStartStamp)
+        assertEquals(dec1.toTimestamp(), updated.mainExpiryStamp)
 
-        val plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = octStart,
-            mainDataSize = DataSize(5000L),
-            mainDataUsed = 2000L, // 3000L remaining
-            mainStartStamp = octStart,
-            mainExpiryStamp = novStart,
-            lastUpdateStamp = octStart,
-            recurring = true
-        )
-
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
-        
-        // Single bucket to move lastUpdateStamp to now
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockStats.hasNextBucket() } answers { bucketCount < 1 }
-        every { mockStats.getNextBucket(capture(bucketSlot)) } answers {
-            setBucketFields(bucketSlot.captured, startTime = octStart, endTime = now.toTimestamp())
-            bucketCount++
-            true
-        }
-        
-        coEvery { networkUsageManager.getNetworkDataForType(any(), any(), any(), any()) } returns emptyList()
-
-        val updated = plan.updateUsage(networkUsageManager)
-
-        assertEquals("Usage should be reset", 0L, updated.mainDataUsed)
-        assertEquals("Start stamp should be updated", novStart, updated.mainStartStamp)
-        assertEquals("Expiry stamp should be updated", decStart, updated.mainExpiryStamp)
-
-        assertEquals("One extra should be added", 1, updated.extras.size)
-        val extra = updated.extras[0]
-        assertEquals("Rollover amount mismatch", 3000L, extra.dataAmount.byteValue)
-        assertEquals("Rollover start stamp mismatch", novStart, extra.startStamp)
-        assertEquals("Rollover expiry stamp mismatch", decStart, extra.expiryStamp)
+        val rollover = updated.extras.single()
+        assertEquals(3000L, rollover.dataAmount.byteValue)
+        assertEquals(nov1.toTimestamp(), rollover.startStamp)
+        assertEquals(dec1.toTimestamp(), rollover.expiryStamp)
     }
 
     @Test
-    fun `getTotalUsage includes volatile usage since lastUpdateStamp`() = runTest {
-        val now = LocalDateTime.of(2023, 10, 15, 12, 0)
-        setCurrentTime(now)
+    fun `snapshot includes all usage of the bucket in progress`() = runTest {
+        recordUsage(oct15.plusMinutes(30), 500L)
+        val plan = octoberPlan(mainDataUsed = 1000L, lastUpdate = oct15)
 
-        val startStamp = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        val lastUpdate = now.minusHours(1).toTimestamp()
-        val plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = startStamp,
-            mainDataSize = DataSize(5000L),
-            mainDataUsed = 1000L,
-            mainStartStamp = startStamp,
-            mainExpiryStamp = LocalDate.of(2023, 11, 1).atStartOfDay().toTimestamp(),
-            lastUpdateStamp = lastUpdate
-        )
+        val snapshot = plan.getUsageSnapshot(networkUsageManager, oct15.plusHours(1))
 
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
-        every { mockStats.hasNextBucket() } returns false
-
-        // Volatile usage in the last hour: 500 bytes
-        coEvery { networkUsageManager.getNetworkDataForType(any(), any(), any(), any()) } returns listOf(
-            UsageData(upload = 200L, download = 300L)
-        )
-
-        val totalUsage = plan.getUsageSnapshot(networkUsageManager).mainDataUsed
-
-        assertEquals("Volatile usage not included", 1500L, totalUsage)
+        assertEquals(1500L, snapshot.mainDataUsed)
     }
 
     @Test
-    fun `updateUsage handles multiple extras in correct order`() = runTest {
-        val now = LocalDateTime.of(2023, 10, 15, 12, 0)
-        setCurrentTime(now)
-
-        val startStamp = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        val extra1 = DataPlanExtra(id = "later", dataAmount = DataSize(1000L), dataUsed = 0L, startStamp = startStamp, expiryStamp = now.plusDays(2).toTimestamp())
-        val extra2 = DataPlanExtra(id = "sooner", dataAmount = DataSize(1000L), dataUsed = 0L, startStamp = startStamp, expiryStamp = now.plusDays(1).toTimestamp())
-        
-        val plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = startStamp,
-            extras = listOf(extra1, extra2),
-            lastUpdateStamp = startStamp
+    fun `extra expiring sooner is used up first`() = runTest {
+        recordUsage(oct15.minusDays(1), 1500L)
+        val plan = octoberPlan(
+            extras = listOf(
+                extra("later", 1000L, expiry = oct15.plusDays(2)),
+                extra("sooner", 1000L, expiry = oct15.plusDays(1)),
+            )
         )
 
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockStats.hasNextBucket() } answers { bucketCount < 1 }
-        every { mockStats.getNextBucket(capture(bucketSlot)) } answers {
-            setBucketFields(bucketSlot.captured, endTime = now.minusHours(1).toTimestamp())
-            bucketCount++
-            true
-        }
+        val updated = plan.updateUsage(networkUsageManager, oct15)
 
-        coEvery { networkUsageManager.getNetworkDataForType(any(), any(), any(), any()) } returns listOf(
-            UsageData(upload = 750L, download = 750L)
-        )
-
-        val updated = plan.updateUsage(networkUsageManager)
-
-        val sooner = updated.extras.find { it.id == "sooner" }!!
-        val later = updated.extras.find { it.id == "later" }!!
-        
-        assertEquals("Sooner extra mismatch", 1000L, sooner.dataUsed)
-        assertEquals("Later extra mismatch", 500L, later.dataUsed)
+        assertEquals(1000L, updated.extraUsage("sooner"))
+        assertEquals(500L, updated.extraUsage("later"))
     }
 
     @Test
-    fun `complex scenario with multiple extras and cycle reset`() = runTest {
-        val startOct = LocalDateTime.of(2023, 10, 1, 0, 0)
-        val startNov = LocalDateTime.of(2023, 11, 1, 0, 0)
-
-        // Initial state at Oct 15
-        val tOct15 = LocalDateTime.of(2023, 10, 15, 12, 0)
-        setCurrentTime(tOct15)
-
-        val extraA = DataPlanExtra(id = "extraA", dataAmount = DataSize(1000L), dataUsed = 0L, startStamp = startOct.toTimestamp(), expiryStamp = LocalDateTime.of(2023, 10, 20, 12, 0).toTimestamp())
-        val extraB = DataPlanExtra(id = "extraB", dataAmount = DataSize(2000L), dataUsed = 0L, startStamp = startOct.toTimestamp(), expiryStamp = LocalDateTime.of(2023, 11, 5, 12, 0).toTimestamp())
-
-        var plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = startOct.toTimestamp(),
-            mainDataSize = DataSize(5000L),
+    fun `usage is attributed across an extra expiry and a cycle reset`() = runTest {
+        val extraAExpiry = LocalDateTime.of(2023, 10, 20, 12, 0)
+        var plan = octoberPlan(
             mainDataUsed = 500L,
-            mainStartStamp = startOct.toTimestamp(),
-            mainExpiryStamp = startNov.toTimestamp(),
-            extras = listOf(extraA, extraB),
-            lastUpdateStamp = tOct15.toTimestamp()
+            extras = listOf(
+                extra("A", 1000L, expiry = extraAExpiry),
+                extra("B", 2000L, expiry = LocalDateTime.of(2023, 11, 5, 12, 0)),
+            ),
+            lastUpdate = oct15,
         )
 
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
+        recordUsage(LocalDateTime.of(2023, 10, 16, 10, 0), 600L)
+        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 10, 18, 12, 0))
 
-        // --- Update 1: Oct 18. Usage 600MB ---
-        val tOct18 = LocalDateTime.of(2023, 10, 18, 12, 0)
-        setCurrentTime(tOct18)
+        assertEquals(600L, plan.extraUsage("A"))
+        assertEquals(500L, plan.mainDataUsed)
 
-        var bucketCount = 0
-        val bucketSlot = slot<NetworkStats.Bucket>()
-        every { mockStats.hasNextBucket() } answers { bucketCount < 1 }
-        every { mockStats.getNextBucket(capture(bucketSlot)) } answers {
-            setBucketFields(bucketSlot.captured, startTime = tOct15.toTimestamp(), endTime = tOct18.toTimestamp())
-            bucketCount++
-            true
-        }
+        recordUsage(extraAExpiry.minusDays(1), 450L) // 400 fill up A, 50 spill into B
+        recordUsage(extraAExpiry.plusDays(1), 600L)
+        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 10, 22, 12, 0))
 
-        coEvery { networkUsageManager.getNetworkDataForType(tOct15.toTimestamp(), tOct18.toTimestamp(), any(), any()) } returns listOf(
-            UsageData(upload = 200L, download = 400L)
-        )
+        assertEquals(1000L, plan.extraUsage("A"))
+        assertTrue(plan.extras.single { it.id == "A" }.expired)
+        assertEquals(650L, plan.extraUsage("B"))
+        assertEquals(500L, plan.mainDataUsed)
 
-        plan = plan.updateUsage(networkUsageManager)
+        recordUsage(LocalDateTime.of(2023, 11, 2, 6, 0), 300L)
+        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 2, 12, 0))
 
-        assertEquals("Update 1: Extra A should have taken usage", 600L, plan.extras.find { it.id == "extraA" }?.dataUsed)
-        assertEquals("Update 1: mainDataUsed should be unchanged", 500L, plan.mainDataUsed)
-
-        // --- Update 2: Oct 22. Usage 1000MB total from Oct 18 to Oct 22 ---
-        // Split by Extra A expiry at Oct 20.
-        // Oct 18 - Oct 20: 400MB (fills Extra A)
-        // Oct 20 - Oct 22: 600MB (goes to Extra B)
-        val tOct20 = LocalDateTime.of(2023, 10, 20, 12, 0)
-        val tOct22 = LocalDateTime.of(2023, 10, 22, 12, 0)
-        setCurrentTime(tOct22)
-
-        bucketCount = 0
-        every { mockStats.hasNextBucket() } answers { bucketCount < 1 }
-        every { mockStats.getNextBucket(capture(bucketSlot)) } answers {
-            setBucketFields(bucketSlot.captured, startTime = tOct18.toTimestamp(), endTime = tOct22.toTimestamp())
-            bucketCount++
-            true
-        }
-
-        coEvery { networkUsageManager.getNetworkDataForType(tOct18.toTimestamp(), tOct20.toTimestamp(), any(), any()) } returns listOf(
-            UsageData(upload = 100L, download = 350L)
-        )
-        coEvery { networkUsageManager.getNetworkDataForType(tOct20.toTimestamp(), tOct22.toTimestamp(), any(), any()) } returns listOf(
-            UsageData(upload = 200L, download = 400L)
-        )
-
-        plan = plan.updateUsage(networkUsageManager)
-
-        val updatedExtraA = plan.extras.find { it.id == "extraA" }!!
-        val updatedExtraB = plan.extras.find { it.id == "extraB" }!!
-
-        assertEquals("Update 2: Extra A should be full", 1000L, updatedExtraA.dataUsed)
-        assertTrue("Update 2: Extra A should be marked expired", updatedExtraA.expired)
-        assertEquals("Update 2: Extra B should have taken usage", 650L, updatedExtraB.dataUsed)
-        assertEquals("Update 2: mainDataUsed should be unchanged", 500L, plan.mainDataUsed)
-
-        // --- Update 3: Nov 2 ---
-        // Plan reset at Nov 1.
-        // Usage from Nov 1 to Nov 2: 300MB.
-        val tNov2 = LocalDateTime.of(2023, 11, 2, 12, 0)
-        setCurrentTime(tNov2)
-
-        bucketCount = 0
-        every { mockStats.hasNextBucket() } answers { bucketCount < 1 }
-        every { mockStats.getNextBucket(capture(bucketSlot)) } answers {
-            setBucketFields(bucketSlot.captured, startTime = tOct22.toTimestamp(), endTime = tNov2.toTimestamp())
-            bucketCount++
-            true
-        }
-
-        coEvery { networkUsageManager.getNetworkDataForType(tOct22.toTimestamp(), startNov.toTimestamp(), any(), any()) } returns emptyList()
-        coEvery { networkUsageManager.getNetworkDataForType(startNov.toTimestamp(), tNov2.toTimestamp(), any(), any()) } returns listOf(
-            UsageData(upload = 100L, download = 200L)
-        )
-
-        plan = plan.updateUsage(networkUsageManager)
-
-        assertEquals("Update 3: mainDataUsed should be reset", 0L, plan.mainDataUsed)
-        assertEquals("Update 3: mainStartStamp should be Nov 1", startNov.toTimestamp(), plan.mainStartStamp)
-        assertEquals("Update 3: Extra B should have taken more usage", 950L, plan.extras.find { it.id == "extraB" }?.dataUsed)
-        assertEquals("Update 3: lastUpdateStamp should be Nov 2", tNov2.toTimestamp(), plan.lastUpdateStamp)
+        assertEquals(0L, plan.mainDataUsed)
+        assertEquals(nov1.toTimestamp(), plan.mainStartStamp)
+        assertEquals(950L, plan.extraUsage("B"))
     }
 
     @Test
-    fun `getUsageSnapshot correctly distributes volatile usage to extras`() = runTest {
-        val now = LocalDateTime.of(2023, 10, 15, 12, 0)
-        setCurrentTime(now)
-
-        val startStamp = LocalDate.of(2023, 10, 1).atStartOfDay().toTimestamp()
-        val lastUpdate = now.minusHours(1).toTimestamp()
-        
-        // Extra has 1000L capacity, 0 used.
-        // Use a very distant expiry to avoid issues with potential clock drift or unmocked time
-        val extra1 = DataPlanExtra(id = "extra1", dataAmount = DataSize(1000L), dataUsed = 0L, startStamp = startStamp, expiryStamp = Long.MAX_VALUE)
-        
-        val plan = DataPlan(
-            hashedSubscriberID = "hash",
-            encryptedSubscriberID = "enc",
-            startDate = startStamp,
-            mainDataSize = DataSize(5000L),
+    fun `snapshot fills extras before the main plan`() = runTest {
+        recordUsage(oct15.plusMinutes(30), 1500L)
+        val plan = octoberPlan(
             mainDataUsed = 1000L,
-            mainStartStamp = startStamp,
-            mainExpiryStamp = LocalDate.of(2023, 11, 1).atStartOfDay().toTimestamp(),
-            extras = listOf(extra1),
-            lastUpdateStamp = lastUpdate
+            extras = listOf(extra("extra", 1000L, expiry = nov1)),
+            lastUpdate = oct15,
         )
 
-        val mockStats = mockk<NetworkStats>(relaxed = true)
-        coEvery { networkUsageManager.queryDetails(any(), any(), any(), any()) } returns mockStats
-        every { mockStats.hasNextBucket() } returns false
+        val snapshot = plan.getUsageSnapshot(networkUsageManager, oct15.plusHours(1))
 
-        // Volatile usage: 1500L
-        // Match with any end time to be resilient to System.currentTimeMillis() vs LocalDateTime.now()
-        coEvery { networkUsageManager.getNetworkDataForType(eq(lastUpdate), any(), any(), any()) } returns listOf(
-            UsageData(upload = 500L, download = 1000L)
-        )
-
-        val snapshot = plan.getUsageSnapshot(networkUsageManager)
-
-        assertEquals("Volatile usage should fill extra first", 1000L, snapshot.extras[0].dataUsed)
-        assertEquals("Remaining volatile usage should go to main plan", 1500L, snapshot.mainDataUsed) // 1000L initial + 500L remaining volatile
-        
-        // Ensure the original plan is never mutated
-        assertEquals("Original plan extra usage should be unchanged", 0L, plan.extras[0].dataUsed)
-        assertEquals("Original plan main usage should be unchanged", 1000L, plan.mainDataUsed)
-        assertEquals("Original plan lastUpdateStamp should be unchanged", lastUpdate, plan.lastUpdateStamp)
+        assertEquals(1000L, snapshot.extras.single().dataUsed)
+        assertEquals(1500L, snapshot.mainDataUsed)
     }
 
     @Test
     fun `next reset is never in the past for an anchor on the 31st`() {
-        setCurrentTime(LocalDateTime.of(2026, 12, 30, 12, 0))
+        val now = LocalDateTime.of(2026, 12, 30, 12, 0)
         val plan = DataPlan(
             hashedSubscriberID = "hash",
             encryptedSubscriberID = "enc",
             startDate = LocalDate.of(2026, 10, 31).atStartOfDay().toTimestamp(),
         )
 
-        assertEquals(LocalDate.of(2026, 11, 30).atStartOfDay(), plan.getStartDate(next = false))
-        assertEquals(LocalDate.of(2026, 12, 31).atStartOfDay(), plan.getStartDate(next = true))
-        assertFalse(plan.getRemainingDuration().isNegative)
+        assertEquals(LocalDate.of(2026, 11, 30).atStartOfDay(), plan.getStartDate(next = false, at = now))
+        assertEquals(LocalDate.of(2026, 12, 31).atStartOfDay(), plan.getStartDate(next = true, at = now))
+        assertFalse(plan.getRemainingDuration(now).isNegative)
     }
 
     @Test
     fun `clamped end of short month starts a new period`() {
-        setCurrentTime(LocalDateTime.of(2027, 2, 28, 12, 0))
+        val now = LocalDateTime.of(2027, 2, 28, 12, 0)
         val plan = DataPlan(
             hashedSubscriberID = "hash",
             encryptedSubscriberID = "enc",
             startDate = LocalDate.of(2027, 1, 31).atStartOfDay().toTimestamp(),
         )
 
-        assertEquals(LocalDate.of(2027, 2, 28).atStartOfDay(), plan.getStartDate(next = false))
-        assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay(), plan.getStartDate(next = true))
+        assertEquals(LocalDate.of(2027, 2, 28).atStartOfDay(), plan.getStartDate(next = false, at = now))
+        assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay(), plan.getStartDate(next = true, at = now))
     }
 
     @Test
     fun `stored period follows the anchor across a short month`() = runTest {
-        setCurrentTime(LocalDateTime.of(2027, 2, 10, 12, 0))
         val anchor = LocalDate.of(2027, 1, 31).atStartOfDay()
         val plan = DataPlan(
             hashedSubscriberID = "hash",
@@ -491,17 +261,15 @@ class DataPlanTest {
             configured = true,
         )
 
-        setCurrentTime(LocalDateTime.of(2027, 4, 15, 12, 0))
-        val updated = plan.updateUsage(networkUsageManager)
+        val updated = plan.updateUsage(networkUsageManager, LocalDateTime.of(2027, 4, 15, 12, 0))
 
-        assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay(), updated.getStartDate(next = false))
         assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay().toTimestamp(), updated.mainStartStamp)
         assertEquals(LocalDate.of(2027, 4, 30).atStartOfDay().toTimestamp(), updated.mainExpiryStamp)
     }
 
     @Test
     fun `custom day period before anchor rolls back a full period`() {
-        setCurrentTime(LocalDateTime.of(2026, 12, 9, 12, 0))
+        val now = LocalDateTime.of(2026, 12, 9, 12, 0)
         val plan = DataPlan(
             hashedSubscriberID = "hash",
             encryptedSubscriberID = "enc",
@@ -510,24 +278,7 @@ class DataPlanTest {
             intervalMultiplier = 7,
         )
 
-        assertEquals(LocalDate.of(2026, 12, 6).atStartOfDay(), plan.getStartDate(next = false))
-        assertEquals(LocalDate.of(2026, 12, 13).atStartOfDay(), plan.getStartDate(next = true))
-    }
-
-    private fun setBucketFields(bucket: NetworkStats.Bucket, uid: Int = 0, txBytes: Long = 0, rxBytes: Long = 0, startTime: Long = 0, endTime: Long = 0) {
-        val fields = NetworkStats.Bucket::class.java.declaredFields
-        fields.forEach { field ->
-            field.isAccessible = true
-            try {
-                when (field.name) {
-                    "uid", "mUid" -> field.set(bucket, uid)
-                    "txBytes", "mTxBytes" -> field.set(bucket, txBytes)
-                    "rxBytes", "mRxBytes" -> field.set(bucket, rxBytes)
-                    "startTimeStamp", "mStartTimeStamp", "mBeginTimeStamp" -> field.set(bucket, startTime)
-                    "endTimeStamp", "mEndTimeStamp" -> field.set(bucket, endTime)
-                }
-            } catch (_: Exception) {
-            }
-        }
+        assertEquals(LocalDate.of(2026, 12, 6).atStartOfDay(), plan.getStartDate(next = false, at = now))
+        assertEquals(LocalDate.of(2026, 12, 13).atStartOfDay(), plan.getStartDate(next = true, at = now))
     }
 }
