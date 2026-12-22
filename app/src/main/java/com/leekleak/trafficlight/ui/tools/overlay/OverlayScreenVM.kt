@@ -5,6 +5,8 @@ import androidx.appstate.transform.transform
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.leekleak.trafficlight.database.AppPreferenceRepo
@@ -19,6 +21,7 @@ data class OverlayUiState(
     val overlay: Boolean = false,
     val overlayPermission: Boolean = false,
     val overlayType: OverlayType = OverlayType.Graph,
+    val graphSize: GraphOverlaySize = GraphOverlaySize.Medium,
     val portraitOnly: Boolean = false,
     val spacing: Int = DEFAULT_OVERLAY_SPACING,
     val slim: Boolean = false,
@@ -27,6 +30,12 @@ data class OverlayUiState(
 enum class OverlayType {
     Graph,
     Split,
+}
+
+enum class GraphOverlaySize(val width: Dp, val height: Dp) {
+    Small(160.dp, 96.dp),
+    Medium(200.dp, 120.dp),
+    Big(240.dp, 144.dp),
 }
 
 class OverlayScreenVM(
@@ -42,6 +51,7 @@ class OverlayScreenVM(
     ) {
         val overlay by appPreferenceRepo.overlay.collectAsState(false)
         val overlayType by appPreferenceRepo.overlayType.collectAsState(OverlayType.Graph)
+        val graphSize by appPreferenceRepo.overlayGraphSize.collectAsState(GraphOverlaySize.Medium)
         val portraitOnly by appPreferenceRepo.overlayPortraitOnly.collectAsState(false)
         val spacing by appPreferenceRepo.overlaySpacing.collectAsState(DEFAULT_OVERLAY_SPACING)
         val slim by appPreferenceRepo.overlaySlim.collectAsState(false)
@@ -51,6 +61,7 @@ class OverlayScreenVM(
             overlay = overlay,
             overlayPermission = overlayPermission,
             overlayType = overlayType,
+            graphSize = graphSize,
             portraitOnly = portraitOnly,
             spacing = spacing,
             slim = slim,
@@ -69,6 +80,10 @@ class OverlayScreenVM(
 
     fun setOverlayType(value: OverlayType) {
         viewModelScope.launch { appPreferenceRepo.setOverlayType(value) }
+    }
+
+    fun setGraphSize(value: GraphOverlaySize) {
+        viewModelScope.launch { appPreferenceRepo.setOverlayGraphSize(value) }
     }
 
     fun setPortraitOnly(value: Boolean) {

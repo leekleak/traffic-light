@@ -3,8 +3,6 @@ package com.leekleak.trafficlight.ui.tools.overlay
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +37,7 @@ fun OverlayScreen(
     uiState: OverlayUiState,
     setOverlay: (Boolean, Activity?) -> Unit,
     setOverlayType: (OverlayType) -> Unit,
+    setGraphSize: (GraphOverlaySize) -> Unit,
     setPortraitOnly: (Boolean) -> Unit,
     setSpacing: (Int) -> Unit,
     setSlim: (Boolean) -> Unit,
@@ -72,7 +71,11 @@ fun OverlayScreen(
             ) { type ->
                 OverlayFrame {
                     when (type) {
-                        OverlayType.Graph -> SpeedGraphOverlay(speed = PREVIEW_SPEED, history = PreviewHistory)
+                        OverlayType.Graph -> SpeedGraphOverlay(
+                            speed = PREVIEW_SPEED,
+                            history = PreviewHistory,
+                            size = uiState.graphSize,
+                        )
                         OverlayType.Split -> SplitOverlay(
                             up = PREVIEW_UP_SPEED,
                             down = PREVIEW_SPEED,
@@ -86,7 +89,17 @@ fun OverlayScreen(
         CategoryTitleSmallText(stringResource(R.string.appearance))
         AnimatedContent(uiState.overlayType) { type ->
             when (type) {
-                OverlayType.Graph -> Spacer(Modifier.fillMaxWidth())
+                OverlayType.Graph -> SettingsCategoryColumn {
+                    SliderPreference(
+                        modifierLabelText = Modifier.widthIn(min = 88.dp),
+                        title = stringResource(R.string.overlay_size),
+                        icon = R.drawable.pan_zoom,
+                        value = uiState.graphSize.ordinal.toLong(),
+                        values = GraphOverlaySize.entries.map { it.ordinal.toLong() to it.label() },
+                        enabled = overlayEnabled,
+                        onValueChanged = { setGraphSize(GraphOverlaySize.entries[it.toInt()]) },
+                    )
+                }
                 OverlayType.Split -> SettingsCategoryColumn {
                     SwitchPreference(
                         title = stringResource(R.string.overlay_portrait_only),
@@ -120,6 +133,7 @@ fun OverlayScreen(
             Preference(
                 title = stringResource(R.string.reset_position),
                 icon = R.drawable.reset_wrench,
+                enabled = overlayEnabled,
                 onClick = resetOverlayPosition,
             )
         }
@@ -131,5 +145,14 @@ private fun OverlayType.label(): String = stringResource(
     when (this) {
         OverlayType.Graph -> R.string.graph
         OverlayType.Split -> R.string.notification_type_split
+    }
+)
+
+@Composable
+private fun GraphOverlaySize.label(): String = stringResource(
+    when (this) {
+        GraphOverlaySize.Small -> R.string.overlay_size_small
+        GraphOverlaySize.Medium -> R.string.overlay_size_medium
+        GraphOverlaySize.Big -> R.string.overlay_size_big
     }
 )

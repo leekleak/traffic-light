@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +20,9 @@ import com.leekleak.core.charts.SpeedGraph
 import com.leekleak.core.ui.theme.LocalSpeedInBits
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.formatted
+import com.leekleak.trafficlight.database.AppPreferenceRepo
 import com.leekleak.trafficlight.database.TrafficSnapshotManager
+import com.leekleak.trafficlight.ui.tools.overlay.GraphOverlaySize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -29,6 +32,7 @@ private const val HISTORY_SECONDS = 20
 
 class SpeedGraphOverlayContent(
     private val trafficSnapshotManager: TrafficSnapshotManager,
+    private val appPreferenceRepo: AppPreferenceRepo,
 ) : OverlayContent {
     private var samplingJob: Job? = null
 
@@ -57,13 +61,14 @@ class SpeedGraphOverlayContent(
 
     @Composable
     override fun Content() {
-        SpeedGraphOverlay(speed = speed, history = history)
+        val size by appPreferenceRepo.overlayGraphSize.collectAsState(GraphOverlaySize.Medium)
+        SpeedGraphOverlay(speed = speed, history = history, size = size)
     }
 }
 
 @Composable
-fun SpeedGraphOverlay(speed: Long, history: List<Float>) {
-    Column(modifier = Modifier.size(width = 200.dp, height = 120.dp)) {
+fun SpeedGraphOverlay(speed: Long, history: List<Float>, size: GraphOverlaySize) {
+    Column(modifier = Modifier.size(width = size.width, height = size.height)) {
         Text(
             modifier = Modifier
                 .align(AbsoluteAlignment.Right)

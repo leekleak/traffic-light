@@ -246,6 +246,10 @@
     <string name="reset_position">Reset position</string>
     <string name="overlay_portrait_only">Only show in portrait</string>
     <string name="overlay_spacing">Spacing</string>
+    <string name="overlay_size">Size</string>
+    <string name="overlay_size_small">Small</string>
+    <string name="overlay_size_medium">Medium</string>
+    <string name="overlay_size_big">Big</string>
     <string name="overlay_slim_mode">Slim mode</string>
     <string name="overlay_slim_mode_description">Reduce the width of the overlay</string>
     <string name="info">Info</string>

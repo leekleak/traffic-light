@@ -15,6 +15,7 @@ import com.leekleak.trafficlight.ui.overview.OverviewRange
 import com.leekleak.trafficlight.ui.tools.notification.NotificationAccent
 import com.leekleak.trafficlight.ui.tools.notification.SpeedNotificationType
 import com.leekleak.trafficlight.ui.tools.overlay.DEFAULT_OVERLAY_SPACING
+import com.leekleak.trafficlight.ui.tools.overlay.GraphOverlaySize
 import com.leekleak.trafficlight.ui.tools.overlay.OverlayType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,11 @@ class AppPreferenceRepo (
         .map { prefs -> prefs[OVERLAY_TYPE]?.let { valueOfOrNull<OverlayType>(it) } ?: OverlayType.Graph }
         .distinctUntilChanged()
     suspend fun setOverlayType(value: OverlayType) = dataStore.edit { it[OVERLAY_TYPE] = value.name }
+
+    val overlayGraphSize: Flow<GraphOverlaySize> = data
+        .map { prefs -> prefs[OVERLAY_GRAPH_SIZE]?.let { valueOfOrNull<GraphOverlaySize>(it) } ?: GraphOverlaySize.Medium }
+        .distinctUntilChanged()
+    suspend fun setOverlayGraphSize(value: GraphOverlaySize) = dataStore.edit { it[OVERLAY_GRAPH_SIZE] = value.name }
 
     val overlayPortraitOnly: Flow<Boolean> = data.map { it[OVERLAY_PORTRAIT_ONLY] ?: false }.distinctUntilChanged()
     suspend fun setOverlayPortraitOnly(value: Boolean) = dataStore.edit { it[OVERLAY_PORTRAIT_ONLY] = value }
@@ -137,6 +143,7 @@ class AppPreferenceRepo (
         private val NOTIFICATION_ACCENT = stringPreferencesKey("notification_accent")
         private val OVERLAY = booleanPreferencesKey("overlay")
         private val OVERLAY_TYPE = stringPreferencesKey("overlay_type")
+        private val OVERLAY_GRAPH_SIZE = stringPreferencesKey("overlay_graph_size")
         private val OVERLAY_PORTRAIT_ONLY = booleanPreferencesKey("overlay_portrait_only")
         private val OVERLAY_SPACING = intPreferencesKey("overlay_spacing")
         private val OVERLAY_SLIM = booleanPreferencesKey("overlay_slim")
