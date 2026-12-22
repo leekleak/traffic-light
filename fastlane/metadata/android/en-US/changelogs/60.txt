@@ -15,9 +15,13 @@ Data Plans:
 - Extras are now included in the daily budget
 - Multi-SIM tracking is now enabled automatically when Shizuku permission granted
 
+Technical: 
+- Significantly improved app performance, reduced resource usage.
+- The APKs distributed through F-Droid and Github are now compressed and much smaller.
+
 Other enhancements:
 - Added ability to select notification background color
-- Improved landscape and wide screen support
+- Significantly improved landscape and wide screen support
 - Battery optimization is now configured during setup
 - Removed supporter ads (from Google Play version)
 
