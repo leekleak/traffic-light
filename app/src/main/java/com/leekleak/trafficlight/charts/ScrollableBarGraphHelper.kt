@@ -78,6 +78,8 @@ internal fun DrawScope.drawScrollableBarGraph(
     state: ScrollableBarGraphState,
     maxLabel: TextLayoutResult,
     selectedIndex: Int,
+    cullLeft: Float,
+    cullRight: Float,
 ) {
     val source = model.source
     val count = source.count
@@ -88,7 +90,6 @@ internal fun DrawScope.drawScrollableBarGraph(
     val xOffset = state.offset.value
     val gridHeight = size.height - 20.dp.toPx()
     val gridWidth = size.width - 36.dp.toPx()
-    val error = ScrollableBarCullingError.toPx()
     val barPadding = BarPadding.toPx()
     val cornerRadius = CornerRadius(BarCornerRadius.toPx())
     val lineWidth = GridLineWidth.toPx()
@@ -102,7 +103,7 @@ internal fun DrawScope.drawScrollableBarGraph(
         for (i in 0 until count) {
             val x1 = (barWidth * i) + xOffset
             val x2 = x1 + barWidth
-            if (x2 < -error || x1 > (size.width + error)) continue
+            if (x2 < -cullLeft || x1 > (size.width + cullRight)) continue
 
             val yOffset = state.heights[i].value * gridHeight
             if (yOffset < 1f) continue
@@ -160,7 +161,7 @@ internal fun DrawScope.drawScrollableBarGraph(
         val tickLength = TickLength.toPx()
         for (i in 0..count) {
             val x = (barWidth * i) + xOffset
-            if (x < -error || x > size.width + error) continue
+            if (x < -cullLeft || x > size.width + cullRight) continue
             drawLine(
                 start = Offset(x, gridHeight + tickLength),
                 end = Offset(x, gridHeight - tickLength),
@@ -178,7 +179,7 @@ internal fun DrawScope.drawScrollableBarGraph(
         for (i in 0 until count) {
             val x1 = (barWidth * i) + xOffset
             val x2 = x1 + barWidth
-            if (x2 < -error || x1 > (size.width + error)) continue
+            if (x2 < -cullLeft || x1 > (size.width + cullRight)) continue
 
             val meta = source.meta(i)
             val label = meta.label ?: continue

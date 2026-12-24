@@ -97,10 +97,10 @@ fun HazeScaffold(
     val extraEnd = extraPadding.calculateEndPadding(layoutDirection)
     val contentStartPadding = 16.dp + WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(layoutDirection)
     val contentEndPadding = 16.dp + WindowInsets.safeDrawing.asPaddingValues().calculateEndPadding(layoutDirection)
-    val outerStart = extraStart + if (applyPadding) contentStartPadding else 0.dp
-    val outerEnd = extraEnd + if (applyPadding) contentEndPadding else 0.dp
-    val contentStart = if (applyPadding) 0.dp else contentStartPadding
-    val contentEnd = if (applyPadding) 0.dp else contentEndPadding
+    val outerStart = if (applyPadding) extraStart + contentStartPadding else 0.dp
+    val outerEnd = if (applyPadding) extraEnd + contentEndPadding else 0.dp
+    val contentStart = if (applyPadding) 0.dp else extraStart + contentStartPadding
+    val contentEnd = if (applyPadding) 0.dp else extraEnd + contentEndPadding
     val paddingTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TOP_BAR_HEIGHT + 6.dp + extraPadding.calculateTopPadding()
     val paddingBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp + extraPadding.calculateBottomPadding()
     val paddingValues = if (applyPadding) {

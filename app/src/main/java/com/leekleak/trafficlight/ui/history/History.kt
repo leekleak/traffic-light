@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -95,7 +96,7 @@ import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.SearchField
 import com.leekleak.core.ui.components.ShizukuStoppedTag
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
-import com.leekleak.core.ui.navigation.isWidescreenWindow
+import com.leekleak.core.ui.navigation.useTwoPaneLayout
 import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
@@ -217,19 +218,25 @@ fun History(
             end = 16.dp,
             bottom = paddingValues.calculateBottomPadding()
         )
-        val isWidescreen = isWidescreenWindow()
+        val twoPane = useTwoPaneLayout()
         val listState = rememberLazyListState()
+        val railInset = LocalNavigationBarPadding.current.calculateEndPadding(layoutDirection)
 
-        if (isWidescreen) {
+        if (twoPane) {
             Row(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(end = railInset),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .clipToBounds()
-                        .padding(top = paddingValues.calculateTopPadding(), start = startPadding),
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            top = paddingValues.calculateTopPadding(),
+                            start = startPadding,
+                            bottom = paddingValues.calculateBottomPadding(),
+                        ),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     HistoryGraphAndFilters(
@@ -272,6 +279,7 @@ fun History(
                         HistoryGraphAndFilters(
                             uiState = uiState,
                             updateDateQuery = updateDateQuery,
+                            graphBleed = PaddingValues(end = railInset),
                         )
                         HistoryOverviewCard(uiState)
                     }
@@ -291,6 +299,7 @@ fun History(
 private fun HistoryGraphAndFilters(
     uiState: HistoryUiState,
     updateDateQuery: (time: LocalDateTime, timespan: Timespan) -> Unit,
+    graphBleed: PaddingValues = PaddingValues(),
 ) {
     val font = remember { googleSans(weight = 600f) }
 
@@ -315,6 +324,7 @@ private fun HistoryGraphAndFilters(
                 else -> 32.dp
             },
             initialSelectedIndex = uiState.selectedIndex,
+            bleed = graphBleed,
         ) {
             val timespan = uiState.dateParams.timespan
             val start = uiState.timespanStartDate.atStartOfDay()

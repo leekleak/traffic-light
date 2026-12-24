@@ -64,7 +64,7 @@ import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.Navigator
 import com.leekleak.core.ui.navigation.SIDE_NAVBAR_PADDING
 import com.leekleak.core.ui.navigation.SIDE_NAVBAR_WIDTH
-import com.leekleak.core.ui.navigation.isWidescreenWindow
+import com.leekleak.core.ui.navigation.useNavigationRail
 import com.leekleak.core.ui.theme.LocalBlurEnabled
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -90,15 +90,15 @@ fun NavigationManager(navigator: Navigator) {
         showBottomBar = currentEntry.isMainScreen()
     }
 
-    val isWidescreen = isWidescreenWindow()
+    val useRail = useNavigationRail()
 
     val navigationBarHaze = rememberHazeState()
 
     val screenFade = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
 
     CompositionLocalProvider(
-        LocalNavigationBarPadding provides remember(isWidescreen) {
-            if (isWidescreen) {
+        LocalNavigationBarPadding provides remember(useRail) {
+            if (useRail) {
                 PaddingValues(end = SIDE_NAVBAR_PADDING)
             } else {
                 PaddingValues(bottom = BOTTOM_NAVBAR_PADDING)
@@ -108,7 +108,7 @@ fun NavigationManager(navigator: Navigator) {
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
-                if (!isWidescreen) {
+                if (!useRail) {
                     BottomNavigationBar(navigator, showBottomBar, navigationBarHaze)
                 }
             }
@@ -141,7 +141,7 @@ fun NavigationManager(navigator: Navigator) {
                 )
                 SideNavigationRail(
                     navigator = navigator,
-                    visible = isWidescreen && showBottomBar,
+                    visible = useRail && showBottomBar,
                     hazeState = navigationBarHaze,
                     modifier = Modifier.align(Alignment.BottomEnd),
                 )

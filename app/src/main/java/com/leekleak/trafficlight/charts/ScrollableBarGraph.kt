@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,6 +33,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +55,7 @@ fun ScrollableBarGraph(
     source: ScrollableBarSource,
     minBarWidth: Dp = MinBarWidth,
     initialSelectedIndex: Int = source.count - 1,
+    bleed: PaddingValues = PaddingValues(),
     onSelect: (i: Int) -> Unit,
 ) {
     BoxWithConstraints {
@@ -60,6 +63,7 @@ fun ScrollableBarGraph(
             source = source,
             minBarWidth = minBarWidth,
             initialSelectedIndex = initialSelectedIndex,
+            bleed = bleed,
             onSelect = onSelect,
             availableWidth = maxWidth,
         )
@@ -72,6 +76,7 @@ private fun ScrollableBarGraphContent(
     source: ScrollableBarSource,
     minBarWidth: Dp,
     initialSelectedIndex: Int,
+    bleed: PaddingValues,
     onSelect: (i: Int) -> Unit,
     availableWidth: Dp,
 ) {
@@ -98,7 +103,9 @@ private fun ScrollableBarGraphContent(
         val fitBarCount = minOf(barCount, count.coerceAtLeast(1))
         canvasWidth / fitBarCount
     }
-    val cullingError = ScrollableBarCullingError.px
+    val layoutDirection = LocalLayoutDirection.current
+    val cullLeft = (ScrollableBarCullingError + bleed.calculateLeftPadding(layoutDirection)).px
+    val cullRight = (ScrollableBarCullingError + bleed.calculateRightPadding(layoutDirection)).px
 
     val selectorRadiusPx = with(density) { 8.dp.toPx() }
     val selectorPath = remember(selectorRadiusPx) {
@@ -145,11 +152,11 @@ private fun ScrollableBarGraphContent(
         )
     }
 
-    val visibleRange by remember(state, cullingError) {
+    val visibleRange by remember(state, cullLeft, cullRight) {
         derivedStateOf {
-            val first = ceil((-cullingError - state.offset.value - barWidth) / barWidth)
+            val first = ceil((-cullLeft - state.offset.value - barWidth) / barWidth)
                 .toInt().coerceAtLeast(0)
-            val last = floor(((canvasWidth + cullingError) - state.offset.value) / barWidth)
+            val last = floor(((canvasWidth + cullRight) - state.offset.value) / barWidth)
                 .toInt().coerceAtMost(count - 1)
             first..last
         }
@@ -263,6 +270,8 @@ private fun ScrollableBarGraphContent(
             state = state,
             maxLabel = maxLabel,
             selectedIndex = currentSelected,
+            cullLeft = cullLeft,
+            cullRight = cullRight,
         )
     }
 }

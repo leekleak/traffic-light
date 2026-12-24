@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -77,7 +79,7 @@ import com.leekleak.core.ui.components.HazeScaffold
 import com.leekleak.core.ui.components.iconToggleButton
 import com.leekleak.core.ui.navigation.LocalNavigationBarPadding
 import com.leekleak.core.ui.navigation.Navigator
-import com.leekleak.core.ui.navigation.isWidescreenWindow
+import com.leekleak.core.ui.navigation.useTwoPaneLayout
 import com.leekleak.core.ui.theme.LocalSizeMetric
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
@@ -104,7 +106,8 @@ fun Overview(
     dismissHint: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val isWidescreen = isWidescreenWindow()
+    val twoPane = useTwoPaneLayout()
+    val railInset = LocalNavigationBarPadding.current.calculateEndPadding(LocalLayoutDirection.current)
 
     LifecycleResumeEffect(Unit) {
         refresh()
@@ -115,7 +118,6 @@ fun Overview(
         title = stringResource(R.string.overview),
         applyPadding = false,
         backAction = BackAction.None,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
         extraPadding = LocalNavigationBarPadding.current,
         actions = {
             IconButton(
@@ -128,33 +130,38 @@ fun Overview(
             }
         }
     ) { contentPadding ->
-        Spacer(Modifier.height(contentPadding.calculateTopPadding()))
-        if (isWidescreen) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr)),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(
-                    modifier = Modifier.widthIn(max = 400.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(end = railInset),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Spacer(Modifier.height(contentPadding.calculateTopPadding()))
+            if (twoPane) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = contentPadding.calculateLeftPadding(LayoutDirection.Ltr)),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    OverviewHero(uiState, setDataType, dismissHint, true)
-                    OverviewRangeSelector(uiState, setRange)
+                    Column(
+                        modifier = Modifier.weight(1f, fill = false).widthIn(max = 400.dp).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OverviewHero(uiState, setDataType, dismissHint, true)
+                        OverviewRangeSelector(uiState, setRange)
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f, fill = false).widthIn(max = 400.dp).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OverviewItems(navigator, uiState)
+                    }
                 }
-                Column(
-                    modifier = Modifier.widthIn(max = 400.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OverviewItems(navigator, uiState)
-                }
+            } else {
+                OverviewHero(uiState, setDataType, dismissHint, false)
+                OverviewRangeSelector(uiState, setRange)
+                OverviewItems(navigator, uiState)
             }
-        } else {
-            OverviewHero(uiState, setDataType, dismissHint, false)
-            OverviewRangeSelector(uiState, setRange)
-            OverviewItems(navigator, uiState)
+            Spacer(Modifier.height(contentPadding.calculateBottomPadding()))
         }
-        Spacer(Modifier.height(contentPadding.calculateBottomPadding()))
     }
 }
 
@@ -163,7 +170,7 @@ private fun OverviewHero(
     uiState: OverviewUiState,
     setDataType: (DataType) -> Unit,
     dismissHint: () -> Unit,
-    isWidescreen: Boolean,
+    sideBorder: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -253,7 +260,7 @@ private fun OverviewHero(
             graphColor = graphColor,
             fillAlpha = 0.7f,
             tags = tags,
-            sideBorder = isWidescreen,
+            sideBorder = sideBorder,
         )
 
         Column(

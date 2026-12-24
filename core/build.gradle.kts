@@ -31,6 +31,7 @@ dependencies {
     api(libs.androidx.navigation3.runtime)
     api(libs.haze)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3.adaptive)
 
     implementation(libs.haze.blur)
     implementation(libs.androidx.core.ktx)
