@@ -80,6 +80,7 @@ data class HistoryUiState(
     val dateParams: DateParams = DateParams(currentHourSlot(), Timespan.Day),
     val filtersChanged: Boolean = false,
     val timespanUsage: TimespanUsage = TimespanUsage(),
+    val usageLoaded: Boolean = false,
     val appDirectory: List<DataUID> = emptyList(),
     val shizukuPermissionGranted: Boolean = false,
     val shizukuRunning: Boolean = false,
@@ -150,8 +151,8 @@ class HistoryVM(
             value = dateParams
         }
 
-        val timespanUsage by produceState(
-            initialValue = TimespanUsage(),
+        val timespanUsage by produceState<TimespanUsage?>(
+            initialValue = null,
             refresh, usageDateParams, query1, query2
         ) {
             val [start, end] = usageDateParams.getStartEnd()
@@ -175,7 +176,8 @@ class HistoryVM(
             filtersChanged = (query1 != savedQuery1) ||
                 (query2 != savedQuery2) ||
                 (dateParams.timespan != savedTimespan),
-            timespanUsage = timespanUsage,
+            timespanUsage = timespanUsage ?: TimespanUsage(),
+            usageLoaded = timespanUsage != null,
             appDirectory = appDirectory,
             shizukuPermissionGranted = shizukuPermissionGranted,
             shizukuRunning = shizukuRunning,

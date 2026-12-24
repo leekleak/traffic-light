@@ -1,6 +1,8 @@
 package com.leekleak.trafficlight.ui.history
 
 import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -470,7 +472,19 @@ private fun LazyListScope.historyAppItems(
         item(key = "placeholder", contentType = "placeholder") {
             AppListPlaceholder(
                 modifier = if (fillHeight) Modifier.fillParentMaxHeight() else Modifier,
+                iconRes = R.drawable.filter_list,
+                textRes = R.string.nothing_to_show_for_filter,
                 onShowAllApps = onShowAllApps,
+            )
+        }
+        return
+    }
+    if (uiState.usageLoaded && uiState.timespanUsage.appUsages.isEmpty()) {
+        item(key = "placeholder", contentType = "placeholder") {
+            AppListPlaceholder(
+                modifier = if (fillHeight) Modifier.fillParentMaxHeight() else Modifier,
+                iconRes = R.drawable.data_usage,
+                textRes = R.string.no_usage_detected,
             )
         }
         return
@@ -492,7 +506,9 @@ private fun LazyListScope.historyAppItems(
 @Composable
 private fun AppListPlaceholder(
     modifier: Modifier = Modifier,
-    onShowAllApps: () -> Unit,
+    @DrawableRes iconRes: Int,
+    @StringRes textRes: Int,
+    onShowAllApps: (() -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -512,31 +528,33 @@ private fun AppListPlaceholder(
         ) {
             Icon(
                 modifier = Modifier.size(32.dp),
-                painter = painterResource(R.drawable.filter_list),
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = colorScheme.onSecondaryContainer,
             )
         }
         Text(
-            text = stringResource(R.string.nothing_to_show_for_filter),
+            text = stringResource(textRes),
             style = MaterialTheme.typography.titleMedium,
             color = colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            shape = MaterialTheme.shapes.large,
-            onClick = {
-                onShowAllApps()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            },
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        if (onShowAllApps != null) {
+            Button(
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                shape = MaterialTheme.shapes.large,
+                onClick = {
+                    onShowAllApps()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
             ) {
-                Icon(painterResource(R.drawable.apps), null)
-                Text(stringResource(R.string.all_apps))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.apps), null)
+                    Text(stringResource(R.string.all_apps))
+                }
             }
         }
     }
@@ -974,6 +992,7 @@ private fun sampleHistoryUiState(): HistoryUiState {
             split1 = DirectionSplit(upload = 2_100_000_000L, download = 4_300_000_000L),
             split2 = DirectionSplit(upload = 1_500_000_000L, download = 2_700_000_000L),
         ),
+        usageLoaded = true,
     )
 }
 
@@ -1047,6 +1066,28 @@ private fun HistoryDirectionalPreview() {
             uiState = sampleHistoryUiState().copy(
                 query2 = UsageQuery(DataType.None),
             ),
+            appDetailState = AppDetailUiState(),
+            refresh = {},
+            updateDateQuery = { _, _ -> },
+            updateQuery = { _, _ -> },
+            updateQueryUID = { _, _ -> },
+            updateQueries = { _, _ -> },
+            persistFilters = {},
+            resetFilters = {},
+            openAppDetail = {},
+            updateCustomQuery = {},
+            dismissAppDetail = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Preview(name = "Widescreen", widthDp = 840, heightDp = 480)
+@Composable
+private fun HistoryNoUsagePreview() {
+    AppTheme {
+        History(
+            uiState = sampleHistoryUiState().copy(timespanUsage = TimespanUsage()),
             appDetailState = AppDetailUiState(),
             refresh = {},
             updateDateQuery = { _, _ -> },
