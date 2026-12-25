@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.leekleak.core.ui.navigation.LocalNavigator
 import com.leekleak.core.ui.navigation.Navigator
@@ -19,7 +20,9 @@ import androidx.compose.runtime.collectAsState
 
 @Composable
 fun App(
-    permissionManager: PermissionManager
+    permissionManager: PermissionManager,
+    deepLink: NavKey?,
+    onDeepLinkHandled: () -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -35,12 +38,22 @@ fun App(
 
     val usagePermission = permissionManager.usagePermission.collectAsState().value
     val backgroundPermission = permissionManager.backgroundPermission.collectAsState().value
-    val startDestination = if (usagePermission && backgroundPermission) OverviewKey else UsagePermissionRequestKey
+    val startDestination = if (usagePermission && backgroundPermission) {
+        deepLink ?: OverviewKey
+    } else {
+        UsagePermissionRequestKey
+    }
     val backStack = rememberNavBackStack(startDestination)
     val navigator = remember(backStack) { Navigator(backStack) }
 
     LaunchedEffect(usagePermission, navigator) {
         if (!usagePermission) navigator.setTo(UsagePermissionRequestKey)
+    }
+
+    LaunchedEffect(deepLink, navigator) {
+        if (deepLink == null) return@LaunchedEffect
+        if (navigator.current != UsagePermissionRequestKey) navigator.setTo(deepLink)
+        onDeepLinkHandled()
     }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {

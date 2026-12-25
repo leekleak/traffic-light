@@ -1,14 +1,12 @@
 package com.leekleak.trafficlight.services.notifications
 
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
-import com.leekleak.trafficlight.MainActivity
 import com.leekleak.core.R
 import com.leekleak.trafficlight.database.AppPreferenceRepo
 import com.leekleak.trafficlight.model.DataPlanManager
+import com.leekleak.trafficlight.ui.navigation.planPendingIntent
 import com.leekleak.core.util.DataSize
 import com.leekleak.core.util.simIconRes
 import kotlinx.coroutines.CoroutineScope
@@ -103,13 +101,7 @@ class PlanNotification(
         .setSilent(true)
         .setLocalOnly(true)
         .setOnlyAlertOnce(true)
-        .setContentIntent(
-            PendingIntent.getActivity(
-                context, 0, Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                }, PendingIntent.FLAG_IMMUTABLE
-            )
-        )
+        .setContentIntent(planPendingIntent(context, hashedSubscriberID))
 
     private fun updateBaseNotification() {
         notificationBuilder = buildForChannel(NOTIFICATION_CHANNEL_ID)

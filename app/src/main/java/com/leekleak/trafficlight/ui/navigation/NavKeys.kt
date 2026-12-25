@@ -12,7 +12,12 @@ import kotlinx.serialization.Serializable
 data object OverviewKey : NavKey
 
 @Serializable
-data class DataPlansKey(val selectedPlanHash: String? = null) : NavKey
+data class DataPlansKey(
+    val selectedPlanHash: String? = null,
+    // The widget list, which handles plans and their selection is unrelated to this key, so a tiny
+    // timestamp helps double check if the current state is the one we want.
+    val openedAt: Long = 0,
+) : NavKey
 
 @Serializable
 data object HistoryKey : NavKey

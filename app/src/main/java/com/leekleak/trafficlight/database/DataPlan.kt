@@ -103,7 +103,7 @@ data class DataPlan(
             "intervalMultiplier must be positive, got $intervalMultiplier"
         }
     }
-    
+
     @get:Ignore
     val subscriber: PlanSubscriber? by lazy {
         when (val decrypted = CryptoManager.decrypt(encryptedSubscriberID)) {

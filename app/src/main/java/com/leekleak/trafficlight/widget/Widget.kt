@@ -23,6 +23,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -44,6 +45,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.leekleak.core.R
 import com.leekleak.trafficlight.MainActivity
+import com.leekleak.trafficlight.ui.navigation.planIntent
 import com.leekleak.trafficlight.ui.theme.backgrounds
 
 class Widget: GlanceAppWidget() {
@@ -83,6 +85,7 @@ class Widget: GlanceAppWidget() {
 
         val unitString = state[LAST_UNIT] ?: ""
         BoxBackground(
+            planHash = state[SUBSCRIBER_ID_HASH],
             uiBackground = state[BACKGROUND] ?: 0,
             simNumber = state[SIM_NUMBER] ?: 0,
             carrierName = state[CARRIER_NAME] ?: "",
@@ -109,6 +112,7 @@ class Widget: GlanceAppWidget() {
     @Preview(widthDp = 400, heightDp = 200)
     private fun Preview() {
         BoxBackground(
+            planHash = null,
             uiBackground = 2,
             simNumber = 1,
             carrierName = "AT&T"
@@ -254,18 +258,21 @@ class Widget: GlanceAppWidget() {
 
     @Composable
     private fun BoxBackground(
+        planHash: String?,
         uiBackground: Int,
         simNumber: Int,
         carrierName: String,
         content: @Composable (() -> Unit)
     ) {
         val cornerRadius = 24.dp
+        val openAction = planHash?.let { actionStartActivity(planIntent(LocalContext.current, it)) }
+            ?: actionStartActivity<MainActivity>()
         Box(
             modifier = GlanceModifier
                 .background(GlanceTheme.colors.primary)
                 .padding(2.dp)
                 .cornerRadius(cornerRadius)
-                .clickable(actionStartActivity<MainActivity>()),
+                .clickable(openAction),
         ) {
             Box(
                 modifier = GlanceModifier
