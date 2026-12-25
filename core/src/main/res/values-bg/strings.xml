@@ -225,4 +225,12 @@
     <string name="all_networks">Всички мрежи</string>
     <string name="custom_query">Персонализирана заявка</string>
     <string name="press_me">Натисни ме!</string>
+    <string name="overlay_portrait_only">Показване само във вертикален режим</string>
+    <string name="overlay_spacing">Разстояние</string>
+    <string name="overlay_size">Размер</string>
+    <string name="overlay_size_small">Малък</string>
+    <string name="overlay_size_medium">Среден</string>
+    <string name="overlay_size_big">Голям</string>
+    <string name="overlay_slim_mode">Тънък режим</string>
+    <string name="overlay_slim_mode_description">Намалете ширината на наслагването</string>
 </resources>
