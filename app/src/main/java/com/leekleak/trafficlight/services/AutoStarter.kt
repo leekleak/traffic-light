@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import com.leekleak.trafficlight.model.PermissionManager
 import com.leekleak.trafficlight.services.notifications.NotificationService
-import com.leekleak.trafficlight.widget.WidgetReceiver.Companion.setForceUpdateWidgets
 import com.leekleak.trafficlight.widget.startAlarmManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -37,7 +36,6 @@ class AutoStarter : BroadcastReceiver(), KoinComponent {
                         }
 
                         try {
-                            setForceUpdateWidgets(context)
                             startAlarmManager(context)
                         } catch (e: Exception) {
                             Timber.e(e, "Failed to start alarm manager service")

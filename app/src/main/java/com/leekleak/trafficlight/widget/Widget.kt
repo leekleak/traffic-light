@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.ColorFilter
@@ -23,8 +25,6 @@ import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.state.getAppWidgetState
-import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
@@ -43,17 +43,8 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.leekleak.core.R
-import com.leekleak.core.util.DataSize
 import com.leekleak.trafficlight.MainActivity
-import com.leekleak.trafficlight.database.AppPreferenceRepo
-import com.leekleak.trafficlight.database.DataPlan
-import com.leekleak.trafficlight.model.DataPlanManager
 import com.leekleak.trafficlight.ui.theme.backgrounds
-import kotlinx.coroutines.flow.first
-import org.koin.mp.KoinPlatform
-import timber.log.Timber
-import java.text.DecimalFormat
-import kotlin.math.max
 
 class Widget: GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
@@ -67,90 +58,9 @@ class Widget: GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val koinInstance = KoinPlatform.getKoin()
-        val dataPlanManager: DataPlanManager = koinInstance.get()
-        val appPreferenceRepo: AppPreferenceRepo = koinInstance.get()
-
-        val state = getAppWidgetState(context, stateDefinition, id)
-
-        val dataPlan = state[SUBSCRIBER_ID_HASH]?.let { dataPlanManager.getPlan(it) }
-        if (dataPlan == null){
-            Timber.i("Data plan is null in widget")
-            provideContent {
-                GlanceTheme {
-                    MissingPlanWidgetContent()
-                }
-            }
-        }
-
-        val dataPlanSnapshot = dataPlanManager.getSnapshot(dataPlan)
-
-        val sizeMetric = appPreferenceRepo.sizeMetric.first()
-        val usage = dataPlanSnapshot.mainDataUsed
-        val usageSize = DataSize(usage).getAsUnit(dataPlanSnapshot.mainDataSizeUnit, sizeMetric)
-        val dataMax = dataPlan.mainDataSize.getAsUnit(dataPlanSnapshot.mainDataSizeUnit, sizeMetric)
-        val formatter = DecimalFormat("0.##")
-
-        val usageString = formatter.format(usageSize)
-        val quotaString = formatter.format(dataMax)
-        val unitString = dataPlanSnapshot.mainDataSizeUnit.name
-        val resetString = dataPlan.resetString(context)
-
-        var stateChanged = false
-
-        updateAppWidgetState(context, PreferencesGlanceStateDefinition, id) { prefs ->
-            val mutable = prefs.toMutablePreferences()
-
-            if (
-                (mutable[LAST_USAGE] == usageString) &&
-                (mutable[LAST_MAX] == quotaString) &&
-                (mutable[BACKGROUND] == dataPlan.uiBackground) &&
-                (mutable[LAST_UNIT] == unitString) &&
-                (mutable[LAST_RESET] == resetString) &&
-                (mutable[LAST_CONFIGURED] == dataPlan.configured) &&
-                (mutable[FORCE_REFRESH] != true)
-            ) {
-                Timber.i("Skipping widget refresh")
-                mutable
-            } else {
-                stateChanged = true
-                mutable.apply {
-                    this[LAST_USAGE] = usageString
-                    this[LAST_MAX] = quotaString
-                    this[BACKGROUND] = dataPlan.uiBackground
-                    this[LAST_UNIT] = unitString
-                    this[LAST_RESET] = resetString
-                    this[LAST_CONFIGURED] = dataPlan.configured
-                    this[FORCE_REFRESH] = false
-                }
-            }
-        }
-
-        if (!stateChanged) {
-            Timber.i("Skipping widget update as state hasn't changed")
-            return
-        }
-
-        Timber.i("Updating widget")
         provideContent {
             GlanceTheme {
-                BoxBackground(dataPlan, currentState(SIM_NUMBER) ?: 0, currentState(CARRIER_NAME) ?: "") {
-                    if (dataPlan.configured) {
-                        ConfiguredWidgetContent(
-                            usageString = usageString,
-                            quotaString = quotaString,
-                            unitString = unitString,
-                            progress = usageSize / max(dataMax, 1.0),
-                            dataMax = dataMax,
-                            resetString = resetString,
-                        )
-                    } else {
-                        UnconfiguredWidgetContent(
-                            usageString = usageString,
-                            unitString = unitString,
-                        )
-                    }
-                }
+                WidgetContent(currentState())
             }
         }
     }
@@ -163,12 +73,43 @@ class Widget: GlanceAppWidget() {
         }
     }
 
+    @Composable
+    private fun WidgetContent(state: Preferences) {
+        val usageString = state[LAST_USAGE]
+        if (usageString == null) {
+            MissingPlanWidgetContent()
+            return
+        }
+
+        val unitString = state[LAST_UNIT] ?: ""
+        BoxBackground(
+            uiBackground = state[BACKGROUND] ?: 0,
+            simNumber = state[SIM_NUMBER] ?: 0,
+            carrierName = state[CARRIER_NAME] ?: "",
+        ) {
+            if (state[LAST_CONFIGURED] == true) {
+                ConfiguredWidgetContent(
+                    usageString = usageString,
+                    quotaString = state[LAST_MAX] ?: "",
+                    unitString = unitString,
+                    progress = state[LAST_PROGRESS],
+                    resetString = state[LAST_RESET] ?: "",
+                )
+            } else {
+                UnconfiguredWidgetContent(
+                    usageString = usageString,
+                    unitString = unitString,
+                )
+            }
+        }
+    }
+
     @OptIn(ExperimentalGlancePreviewApi::class)
     @Composable
     @Preview(widthDp = 400, heightDp = 200)
     private fun Preview() {
         BoxBackground(
-            dataPlan = DataPlan("", "", uiBackground = 2),
+            uiBackground = 2,
             simNumber = 1,
             carrierName = "AT&T"
         ) {
@@ -176,9 +117,8 @@ class Widget: GlanceAppWidget() {
                 usageString = "8.5",
                 quotaString = "20",
                 unitString = "GB",
-                progress = 8.5 / 20.0,
+                progress = 8.5f / 20f,
                 resetString = "Resets in 8 days",
-                dataMax = 20.0
             )
         }
     }
@@ -188,9 +128,8 @@ class Widget: GlanceAppWidget() {
         usageString: String,
         quotaString: String,
         unitString: String,
-        progress: Double,
+        progress: Float?,
         resetString: String,
-        dataMax: Double
     ) {
         val size = LocalSize.current
         val usageFontSize = (size.width.value / 4).coerceIn(32f, 72f).sp
@@ -214,7 +153,7 @@ class Widget: GlanceAppWidget() {
                     maxLines = 1,
                 )
                 Text(
-                    text = "${if (dataMax != 0.0) "/$quotaString" else "" }$unitString",
+                    text = "${if (progress != null) "/$quotaString" else "" }$unitString",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
                         fontSize = unitFontSize,
@@ -236,14 +175,14 @@ class Widget: GlanceAppWidget() {
                     textAlign = TextAlign.Center
                 ),
             )
-            if (dataMax != 0.0) {
+            if (progress != null) {
                 LinearProgressIndicator(
                     modifier = GlanceModifier
                         .height(4.dp)
                         .fillMaxWidth(),
                     color = GlanceTheme.colors.primary,
                     backgroundColor = GlanceTheme.colors.primaryContainer,
-                    progress = progress.toFloat(),
+                    progress = progress,
                 )
             }
         }
@@ -315,7 +254,7 @@ class Widget: GlanceAppWidget() {
 
     @Composable
     private fun BoxBackground(
-        dataPlan: DataPlan,
+        uiBackground: Int,
         simNumber: Int,
         carrierName: String,
         content: @Composable (() -> Unit)
@@ -333,7 +272,7 @@ class Widget: GlanceAppWidget() {
                     .background(GlanceTheme.colors.surface)
                     .cornerRadius(cornerRadius)
             ) {
-                backgrounds.getOrNull(dataPlan.uiBackground)?.let { background ->
+                backgrounds.getOrNull(uiBackground)?.let { background ->
                     Image(
                         modifier = GlanceModifier.fillMaxSize(),
                         provider = ImageProvider(background),
@@ -387,6 +326,6 @@ class Widget: GlanceAppWidget() {
         val LAST_RESET = stringPreferencesKey("last_reset")
         val LAST_CONFIGURED = booleanPreferencesKey("last_configured")
         val BACKGROUND = intPreferencesKey("ui_background")
-        val FORCE_REFRESH = booleanPreferencesKey("force_refresh")
+        val LAST_PROGRESS = floatPreferencesKey("last_progress")
     }
 }

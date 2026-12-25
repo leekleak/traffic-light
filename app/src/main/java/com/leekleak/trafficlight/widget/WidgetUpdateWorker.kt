@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Context.ALARM_SERVICE
 import android.content.Intent
-import androidx.glance.appwidget.updateAll
 import com.leekleak.trafficlight.model.DataPlanLogic
 import com.leekleak.trafficlight.model.DataPlanManager
 import com.leekleak.trafficlight.model.DataPlanRefresh
@@ -42,7 +41,7 @@ class WidgetUpdateReceiver: BroadcastReceiver(), KoinComponent {
         applicationScope.launch {
             try {
                 val refreshedPlans = dataPlanManager.refresh()
-                Widget().updateAll(context)
+                refreshWidgets(context)
                 checkWarnings(context, refreshedPlans)
             } catch (e: IllegalArgumentException) {
                 Timber.e(e, "Failed to update all widgets: invalid ID or mismatch")

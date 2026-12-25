@@ -84,6 +84,8 @@ class WidgetConfigureActivity : ComponentActivity() {
 
                     scope.launch {
                         updateAppWidgetState(this@WidgetConfigureActivity, glanceId) { prefs ->
+                            // Makes the refresh below always see a change and redraw
+                            prefs.clear()
                             prefs[SUBSCRIBER_ID_HASH] = it.hashedSubscriberID
                             prefs[SIM_NUMBER] = it.simIndex + 1
                             prefs[CARRIER_NAME] = it.carrierName
@@ -91,7 +93,7 @@ class WidgetConfigureActivity : ComponentActivity() {
 
                         setResult(RESULT_OK, resultValue)
                         startAlarmManager(context)
-                        Widget().update(this@WidgetConfigureActivity, glanceId)
+                        refreshWidget(this@WidgetConfigureActivity, glanceId)
                         finish()
                     }
                 }
