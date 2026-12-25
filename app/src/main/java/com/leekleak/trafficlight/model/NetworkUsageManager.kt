@@ -79,7 +79,7 @@ class NetworkUsageManager(
         subscriberId: String? = null,
         endDate: LocalDate = startDate.plusDays(1),
         excludedApps: Set<Int> = emptySet(),
-    ): Long = totalUsage(query, startDate.toTimestamp(), endDate.toTimestamp(), subscriberId, excludedApps)
+    ): Long? = totalUsage(query, startDate.toTimestamp(), endDate.toTimestamp(), subscriberId, excludedApps)
 
     suspend fun totalUsage(
         query: UsageQuery,
@@ -87,8 +87,8 @@ class NetworkUsageManager(
         endStamp: Long,
         subscriberId: String? = null,
         excludedApps: Set<Int> = emptySet(),
-    ): Long {
-        return getNetworkDataForType(startStamp, endStamp, subscriberId, query.dataType, query.dataState).sumOf { usage ->
+    ): Long? {
+        return getNetworkDataForType(startStamp, endStamp, subscriberId, query.dataType, query.dataState)?.sumOf { usage ->
             val uid = usage.uid
             when {
                 uid != null && uid in excludedApps -> 0L
@@ -101,17 +101,24 @@ class NetworkUsageManager(
     private fun UsageQuery.matches(usage: UsageData): Boolean =
         dataUID.uidQuery == null || usage.uid == dataUID.uid
 
+    private inline fun <T> nullIfDenied(query: () -> T): T? = try {
+        query()
+    } catch (e: SecurityException) {
+        Timber.e(e, "Usage access denied")
+        null
+    }
+
     suspend fun getNetworkDataForType(
         startStamp: Long,
         endStamp: Long,
         subscriberId: String?,
         type: DataType,
         state: DataState = DataState.All,
-    ): List<UsageData> = coroutineScope {
+    ): List<UsageData>? = coroutineScope {
         type.queryIndices
             .map { async { getNetworkDataForIndex(startStamp, endStamp, subscriberId, it, state) } }
             .awaitAll()
-            .flatten()
+            .flatMap { it ?: return@coroutineScope null }
             .groupingBy { it.uid }
             .reduce { _, total, usage ->
                 total.copy(
@@ -128,38 +135,35 @@ class NetworkUsageManager(
         subscriberId: String?,
         queryIndex: Int,
         state: DataState,
-    ): List<UsageData> = withContext(Dispatchers.IO) {
+    ): List<UsageData>? = withContext(Dispatchers.IO) {
         val bucketsDeferred = async {
-            val result = mutableListOf<UsageData>()
-            networkStatsManager.querySummary(queryIndex, subscriberId, startStamp, endStamp).use { summary ->
-                val map = mutableMapOf<Int, UsageData>()
-                while (summary.hasNextBucket()) {
-                    val bucket = NetworkStats.Bucket()
-                    summary.getNextBucket(bucket)
-                    if (state != DataState.All && bucket.dataState != state) continue
-                    map.merge(bucket.uid, UsageData(bucket.txBytes, bucket.rxBytes, bucket.uid)) { old, new ->
-                        old.copy(upload = old.upload + new.upload, download = old.download + new.download)
+            nullIfDenied {
+                networkStatsManager.querySummary(queryIndex, subscriberId, startStamp, endStamp).use { summary ->
+                    val map = mutableMapOf<Int, UsageData>()
+                    while (summary.hasNextBucket()) {
+                        val bucket = NetworkStats.Bucket()
+                        summary.getNextBucket(bucket)
+                        if (state != DataState.All && bucket.dataState != state) continue
+                        map.merge(bucket.uid, UsageData(bucket.txBytes, bucket.rxBytes, bucket.uid)) { old, new ->
+                            old.copy(upload = old.upload + new.upload, download = old.download + new.download)
+                        }
                     }
+                    map.values.toList()
                 }
-                result.addAll(map.values)
             }
-            result
         }
 
         // The device total carries no foreground/background split, so there is nothing to reconcile against
         if (state != DataState.All) return@withContext bucketsDeferred.await()
 
         val deviceTotalDeferred = async {
-            try {
+            nullIfDenied {
                 networkStatsManager.querySummaryForDevice(queryIndex, subscriberId, startStamp, endStamp)
-            } catch (e: SecurityException) {
-                Timber.e(e)
-                null
             }
         }
 
-        val buckets = bucketsDeferred.await().toMutableList()
-        val deviceTotal = deviceTotalDeferred.await() ?: return@withContext emptyList()
+        val buckets = bucketsDeferred.await()?.toMutableList() ?: return@withContext null
+        val deviceTotal = deviceTotalDeferred.await() ?: return@withContext null
 
         // Reconcile with device total to include other users/Secure Folder
         val diffUpload = maxOf(0L, deviceTotal.txBytes - buckets.sumOf { it.upload })
@@ -186,29 +190,31 @@ class NetworkUsageManager(
         subscriberId: String?,
         type: DataType,
         uid: Int?
-    ): List<UsageData> = withContext(Dispatchers.IO) {
+    ): List<UsageData>? = withContext(Dispatchers.IO) {
         val map = mutableMapOf<LocalDateTime, UsageData>()
         for (typeQuery in type.queryIndices) {
             if (uid != null) {
-                val summary = networkStatsManager.queryDetailsForUid(typeQuery, subscriberId, startStamp, endStamp, uid)
-                while (summary.hasNextBucket()) {
-                    val bucket = NetworkStats.Bucket()
-                    summary.getNextBucket(bucket)
-                    val end = fromTimestamp(bucket.endTimeStamp)
-                    val start = fromTimestamp(bucket.startTimeStamp)
+                nullIfDenied {
+                    networkStatsManager.queryDetailsForUid(typeQuery, subscriberId, startStamp, endStamp, uid).use { summary ->
+                        while (summary.hasNextBucket()) {
+                            val bucket = NetworkStats.Bucket()
+                            summary.getNextBucket(bucket)
+                            val end = fromTimestamp(bucket.endTimeStamp)
+                            val start = fromTimestamp(bucket.startTimeStamp)
 
-                    map.merge(start, UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end))
-                    { old, new ->
-                        old.copy(
-                            upload = old.upload + new.upload,
-                            download = old.download + new.download
-                        )
+                            map.merge(start, UsageData(bucket.txBytes, bucket.rxBytes, start = start, end = end))
+                            { old, new ->
+                                old.copy(
+                                    upload = old.upload + new.upload,
+                                    download = old.download + new.download
+                                )
+                            }
+                        }
                     }
-                }
-                summary.close()
+                } ?: return@withContext null
             } else {
                 val hours2 = 1000 * 60 * 60 * 2L
-                val usages = try {
+                val usages = nullIfDenied {
                     coroutineScope {
                         (startStamp..<endStamp step hours2).map { i ->
                             async(Dispatchers.IO) {
@@ -219,10 +225,7 @@ class NetworkUsageManager(
                             }
                         }.awaitAll()
                     }
-                } catch (e: SecurityException) {
-                    Timber.e(e)
-                    emptyList()
-                }
+                } ?: return@withContext null
                 usages.forEach { usage ->
                     map.merge(usage.start, usage) { old, new ->
                         old.copy(
@@ -242,9 +245,9 @@ class NetworkUsageManager(
         query1: UsageQuery,
         query2: UsageQuery,
         subscriberId: String? = null
-    ): TimespanUsage {
-        val usage1 = getNetworkDataForType(startStamp, endStamp, subscriberId, query1.dataType, query1.dataState)
-        val usage2 = getNetworkDataForType(startStamp, endStamp, subscriberId, query2.dataType, query2.dataState)
+    ): TimespanUsage? {
+        val usage1 = getNetworkDataForType(startStamp, endStamp, subscriberId, query1.dataType, query1.dataState) ?: return null
+        val usage2 = getNetworkDataForType(startStamp, endStamp, subscriberId, query2.dataType, query2.dataState) ?: return null
 
         val uids = usage1.map { it.uid }.union(usage2.map { it.uid }).union(specialUIDs).filterNotNull()
 
@@ -294,13 +297,13 @@ class NetworkUsageManager(
         startStamp: Long,
         endStamp: Long,
         subscriberId: String? = null,
-    ): UsageBreakdown = coroutineScope {
+    ): UsageBreakdown? = coroutineScope {
         val cells = listOf(DataType.Mobile, DataType.Wifi).map { type ->
             async {
                 if (uid == otherUsersApp.uid) {
                     // Derived from the device total, which carries no foreground/background split
-                    val usage = getNetworkDataForType(startStamp, endStamp, subscriberId, type)
-                        .find { it.uid == uid } ?: UsageData()
+                    val usages = getNetworkDataForType(startStamp, endStamp, subscriberId, type) ?: return@async null
+                    val usage = usages.find { it.uid == uid } ?: UsageData()
                     mapOf(
                         UsageCell(type, Upload, null) to usage.upload,
                         UsageCell(type, Download, null) to usage.download,
@@ -310,7 +313,7 @@ class NetworkUsageManager(
                 }
             }
         }.awaitAll()
-        UsageBreakdown(buildMap { cells.forEach(::putAll) })
+        UsageBreakdown(buildMap { cells.forEach { putAll(it ?: return@coroutineScope null) } })
     }
 
     private suspend fun getStateUsageForUid(
@@ -319,22 +322,24 @@ class NetworkUsageManager(
         endStamp: Long,
         subscriberId: String?,
         type: DataType,
-    ): Map<UsageCell, Long> = withContext(Dispatchers.IO) {
+    ): Map<UsageCell, Long>? = withContext(Dispatchers.IO) {
         val cells = listOf(DataState.Foreground, DataState.Background).flatMap { state ->
             listOf(UsageCell(type, Upload, state), UsageCell(type, Download, state))
         }.associateWithTo(mutableMapOf()) { 0L }
 
-        networkStatsManager.querySummary(type.queryIndices.single(), subscriberId, startStamp, endStamp).use { summary ->
-            val bucket = NetworkStats.Bucket()
-            while (summary.hasNextBucket()) {
-                summary.getNextBucket(bucket)
-                if (bucket.uid != uid) continue
-                val state = bucket.dataState
-                cells.merge(UsageCell(type, Upload, state), bucket.txBytes) { old, new -> old + new }
-                cells.merge(UsageCell(type, Download, state), bucket.rxBytes) { old, new -> old + new }
+        nullIfDenied {
+            networkStatsManager.querySummary(type.queryIndices.single(), subscriberId, startStamp, endStamp).use { summary ->
+                val bucket = NetworkStats.Bucket()
+                while (summary.hasNextBucket()) {
+                    summary.getNextBucket(bucket)
+                    if (bucket.uid != uid) continue
+                    val state = bucket.dataState
+                    cells.merge(UsageCell(type, Upload, state), bucket.txBytes) { old, new -> old + new }
+                    cells.merge(UsageCell(type, Download, state), bucket.rxBytes) { old, new -> old + new }
+                }
             }
+            cells
         }
-        cells
     }
 
     suspend fun daysUsage(
@@ -342,10 +347,11 @@ class NetworkUsageManager(
         endDate: LocalDate,
         usageQuery1: UsageQuery?,
         usageQuery2: UsageQuery? = null
-    ): List<BarValue> = coroutineScope {
+    ): List<BarValue>? = coroutineScope {
         dayPeriods(startDate, endDate)
             .map { async { periodUsage(it, usageQuery1, usageQuery2) } }
             .awaitAll()
+            .map { it ?: return@coroutineScope null }
     }
 
     fun dayPeriods(startDate: LocalDate, endDate: LocalDate): List<UsagePeriod> {
@@ -451,19 +457,42 @@ class NetworkUsageManager(
         period: UsagePeriod,
         usageQuery1: UsageQuery?,
         usageQuery2: UsageQuery?,
-    ): BarValue = coroutineScope {
+    ): BarValue? = coroutineScope {
         val startStamp = period.start.toTimestamp()
         val endStamp = period.end.toTimestamp()
         val usage1 = async(Dispatchers.IO) {
-            usageQuery1?.let { totalUsage(it, startStamp, endStamp) } ?: 0L
+            if (usageQuery1 != null) totalUsage(usageQuery1, startStamp, endStamp) else 0L
         }
         val usage2 = async(Dispatchers.IO) {
-            usageQuery2?.let { totalUsage(it, startStamp, endStamp) } ?: 0L
+            if (usageQuery2 != null) totalUsage(usageQuery2, startStamp, endStamp) else 0L
         }
-        BarValue(y1 = usage1.await(), y2 = usage2.await())
+        BarValue(
+            y1 = usage1.await() ?: return@coroutineScope null,
+            y2 = usage2.await() ?: return@coroutineScope null,
+        )
     }
 
-    suspend fun queryDetails(queryIndex: Int, subscriberId: String?, startStamp: Long, endStamp: Long): NetworkStats = withContext(Dispatchers.IO) {
-        networkStatsManager.queryDetails(queryIndex, subscriberId, startStamp, endStamp)
+    suspend fun lastFinishedBucketEnd(
+        queryIndex: Int,
+        subscriberId: String?,
+        startStamp: Long,
+        now: Long,
+    ): Long? = withContext(Dispatchers.IO) {
+        nullIfDenied {
+            // Reading the buckets makes further system calls, so it can be denied as well
+            networkStatsManager.queryDetails(queryIndex, subscriberId, startStamp, now).use { details ->
+                var lastEnd = startStamp
+                val bucket = NetworkStats.Bucket()
+                while (details.hasNextBucket()) {
+                    details.getNextBucket(bucket)
+                    if (bucket.endTimeStamp > now) {
+                        lastEnd = maxOf(lastEnd, bucket.startTimeStamp)
+                        break
+                    }
+                    lastEnd = maxOf(lastEnd, bucket.endTimeStamp)
+                }
+                lastEnd
+            }
+        }
     }
 }

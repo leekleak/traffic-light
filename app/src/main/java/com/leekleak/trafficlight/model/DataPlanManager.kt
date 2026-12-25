@@ -85,20 +85,24 @@ class DataPlanManager(
         val start = plan.getStartDate(next = false, at = now)
         val expiry = plan.getStartDate(next = true, at = now)
 
-        val planToSave = plan.copy(
-            lastUpdateStamp = plan.updateUsage(networkUsageManager, now).lastUpdateStamp,
+        val configuredPlan = plan.copy(
             lastSafetyState = -1,
             mainStartStamp = start.toTimestamp(),
             mainExpiryStamp = expiry.toTimestamp(),
             budgetOvershotNotified = false,
             configured = true
-        ).withoutVolatileUsage(networkUsageManager, now)
+        )
+        // If the usage can't be read, take the entered usage as correct up to this moment
+        val planToSave = plan.updateUsage(networkUsageManager, now)
+            ?.let { configuredPlan.copy(lastUpdateStamp = it.lastUpdateStamp) }
+            ?.withoutVolatileUsage(networkUsageManager, now)
+            ?: configuredPlan.copy(lastUpdateStamp = now.toTimestamp())
         invalidateSnapshot(planToSave.hashedSubscriberID)
         dao.add(planToSave)
         planToSave
     }
 
-    suspend fun computeUsage(plan: DataPlan, resetUsage: Boolean = false): DataPlanRefresh {
+    suspend fun computeUsage(plan: DataPlan, resetUsage: Boolean = false): DataPlanRefresh? {
         val now = clock.localNow()
         val basePlan = if (resetUsage) {
             plan.copy(
@@ -113,14 +117,14 @@ class DataPlanManager(
         }
         val [updatedPlan, snapshot] = withContext(Dispatchers.Default) {
             basePlan.updateUsageAndSnapshot(networkUsageManager, now)
-        }
+        } ?: return null
         return DataPlanRefresh(updatedPlan, snapshot)
     }
 
     suspend fun getSnapshot(
         plan: DataPlan,
         maxAgeMs: Long = SNAPSHOT_UPDATE_MS
-    ): DataPlanSnapshot {
+    ): DataPlanSnapshot? {
         val now = clock.millis()
         if (maxAgeMs > 0) {
             snapshotCacheMutex.withLock {
@@ -132,7 +136,7 @@ class DataPlanManager(
 
         val snapshot = withContext(Dispatchers.Default) {
             plan.getUsageSnapshot(networkUsageManager, clock.localNow())
-        }
+        } ?: return null
         snapshotCacheMutex.withLock {
             snapshotCache[plan.hashedSubscriberID] = snapshot
             _snapshots.value = snapshotCache.toMap()
@@ -145,8 +149,8 @@ class DataPlanManager(
         maxAgeMs: Long = SNAPSHOT_UPDATE_MS
     ): Map<String, DataPlanSnapshot> = coroutineScope {
         plans.map { plan ->
-            async { plan.hashedSubscriberID to getSnapshot(plan, maxAgeMs) }
-        }.awaitAll().toMap()
+            async { getSnapshot(plan, maxAgeMs)?.let { plan.hashedSubscriberID to it } }
+        }.awaitAll().filterNotNull().toMap()
     }
 
     suspend fun ensureSnapshots(maxAgeMs: Long = SNAPSHOT_UPDATE_MS) {
@@ -164,15 +168,13 @@ class DataPlanManager(
         val results = coroutineScope {
             currentPlans.map { plan ->
                 async(Dispatchers.Default) {
-                    val [updatedPlan, snapshot] = plan.updateUsageAndSnapshot(networkUsageManager, now)
-                    DataPlanRefresh(updatedPlan, snapshot)
+                    plan.updateUsageAndSnapshot(networkUsageManager, now)
+                        ?.let { [updatedPlan, snapshot] -> DataPlanRefresh(updatedPlan, snapshot) }
                 }
-            }.awaitAll()
+            }.awaitAll().filterNotNull()
         }
 
-        val changedPlans = results.mapIndexedNotNull { index, result ->
-            result.plan.takeIf { it != currentPlans[index] }
-        }
+        val changedPlans = results.map { it.plan }.filter { it !in currentPlans }
         if (changedPlans.isNotEmpty()) {
             dao.addAll(changedPlans)
         }
@@ -192,7 +194,7 @@ class DataPlanManager(
         val now = clock.localNow()
         val [updatedPlan, snapshot] = withContext(Dispatchers.Default) {
             plan.updateUsageAndSnapshot(networkUsageManager, now)
-        }
+        } ?: return@withLock null
         if (updatedPlan != plan) {
             dao.add(updatedPlan)
         }

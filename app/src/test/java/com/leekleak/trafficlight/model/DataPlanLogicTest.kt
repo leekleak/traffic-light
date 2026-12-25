@@ -16,6 +16,7 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,7 +80,7 @@ class DataPlanLogicTest {
             snapshot = DataPlanSnapshot(mainDataUsed = 9_500L),
             lookbackDays = 1,
             now = now,
-        )
+        )!!
 
         assertEquals(
             listOf(
@@ -89,5 +90,18 @@ class DataPlanLogicTest {
             budget.days,
         )
         coVerify(exactly = 2) { networkUsageManager.getNetworkDataForType(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `getBudget is null if any day can't be read`() = runTest {
+        val plan = DataPlan(
+            hashedSubscriberID = "hash",
+            encryptedSubscriberID = "subscriber",
+            startDate = LocalDate.of(2023, 6, 1).atStartOfDay().toTimestamp(),
+            mainDataSize = DataSize(30_000L),
+        )
+        coEvery { networkUsageManager.getNetworkDataForType(any(), any(), any(), any()) } returns emptyList() andThen null
+
+        assertNull(logic.getBudget(plan, DataPlanSnapshot(), lookbackDays = 1, now = now))
     }
 }

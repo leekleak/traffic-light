@@ -50,7 +50,7 @@ class OverviewLogic(
 ) {
     private val today: LocalDate get() = clock.localNow().toLocalDate()
 
-    suspend fun getUsage(query: UsageQuery, range: OverviewRange): Long {
+    suspend fun getUsage(query: UsageQuery, range: OverviewRange): Long? {
         if (range == OverviewRange.Today) {
             return networkUsageManager.totalDayUsage(query, today)
         }
@@ -59,10 +59,10 @@ class OverviewLogic(
             endStamp = today.plusDays(1).toTimestamp(),
             subscriberId = null,
             type = query.dataType,
-        ).sumForQuery(query)
+        )?.sumForQuery(query)
     }
 
-    suspend fun getGraphUsage(query: UsageQuery, range: OverviewRange): List<GraphPoint> {
+    suspend fun getGraphUsage(query: UsageQuery, range: OverviewRange): List<GraphPoint>? {
         val start = range.startDate(today)
         if (range == OverviewRange.Today) {
             return networkUsageManager.getNetworkDataForTypeHourly(
@@ -72,27 +72,27 @@ class OverviewLogic(
                 type = query.dataType,
                 uid = null,
             )
-                .sortedBy { it.start }
-                .map { GraphPoint((it.upload + it.download).toFloat(), it.start) }
+                ?.sortedBy { it.start }
+                ?.map { GraphPoint((it.upload + it.download).toFloat(), it.start) }
         }
         val end = if (range == OverviewRange.Week) start.plusWeeks(1) else start.plusMonths(1)
         val elapsedEnd = minOf(today.plusDays(1), end)
 
         val elapsed = networkUsageManager.daysUsage(start, elapsedEnd, query)
-            .mapIndexed { i, bar ->
+            ?.mapIndexed { i, bar ->
                 GraphPoint((bar.y1 + bar.y2).toFloat(), start.plusDays(i.toLong()).atStartOfDay())
             }
         return elapsed
     }
 
-    suspend fun getTopAppUsage(query: UsageQuery, range: OverviewRange): List<AppUsage> {
+    suspend fun getTopAppUsage(query: UsageQuery, range: OverviewRange): List<AppUsage>? {
         val usage = networkUsageManager.getAllAppUsage(
             startStamp = range.startDate(today).toTimestamp(),
             endStamp = today.plusDays(1).toTimestamp(),
             query1 = query,
             query2 = UsageQuery(DataType.None),
         )
-        return usage.appUsages.take(3)
+        return usage?.appUsages?.take(3)
     }
 
     private fun List<UsageData>.sumForQuery(query: UsageQuery): Long = sumOf { usage ->

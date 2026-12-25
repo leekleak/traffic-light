@@ -81,7 +81,7 @@ class DataPlanConfigVM (
 
     init {
         viewModelScope.launch {
-            val refresh = dataPlanManager.computeUsage(newPlan.value)
+            val refresh = dataPlanManager.computeUsage(newPlan.value) ?: return@launch
             updatePlan {
                 refresh.plan.copy(
                     mainDataUsed = refresh.snapshot.mainDataUsed,
@@ -98,7 +98,7 @@ class DataPlanConfigVM (
         viewModelScope.launch {
             isEstimating.value = true
             try {
-                val refresh = dataPlanManager.computeUsage(newPlan.value, resetUsage = true)
+                val refresh = dataPlanManager.computeUsage(newPlan.value, resetUsage = true) ?: return@launch
                 updatePlan {
                     refresh.plan.copy(
                         mainDataUsed = refresh.snapshot.mainDataUsed,

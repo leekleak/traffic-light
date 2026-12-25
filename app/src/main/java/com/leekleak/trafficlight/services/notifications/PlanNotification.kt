@@ -54,7 +54,7 @@ class PlanNotification(
 
     private suspend fun updateNotification() {
         val dataPlan = dataPlanManager.getPlan(hashedSubscriberID) ?: return
-        val snapshot = dataPlanManager.getSnapshot(dataPlan)
+        val snapshot = dataPlanManager.getSnapshot(dataPlan) ?: return
         val dataSize = DataSize(snapshot.mainDataUsed)
         val dataSizeMax = dataPlan.mainDataSize
         val progress = if (dataSizeMax.byteValue != 0L) dataSize.byteValue.toDouble() / dataSizeMax.byteValue.toDouble() else 0.0

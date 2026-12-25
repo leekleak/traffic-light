@@ -97,7 +97,9 @@ class WidgetConfigureActivity : ComponentActivity() {
                         finish()
                     }
                 }
-                val snapshot by produceState(DataPlanSnapshot()) { value = dataPlanManager.getSnapshot(it) }
+                val snapshot by produceState(DataPlanSnapshot()) {
+                    dataPlanManager.getSnapshot(it)?.let { loaded -> value = loaded }
+                }
                 DataPlanCard(plan = it, planSnapshot = snapshot) { onSelect() }
             }
         }

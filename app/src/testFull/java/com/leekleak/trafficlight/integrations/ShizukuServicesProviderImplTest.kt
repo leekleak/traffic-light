@@ -87,6 +87,31 @@ class ShizukuServicesProviderImplTest {
 
     @Test
     fun `a lone SIM in the second slot keeps its slot on every sync`() = runTest {
+        activeSimInSecondSlot("imsi")
+        val dao = FakeDataPlanDao()
+        val provider = provider(DataPlanManager(dao, mockk()))
+
+        provider.updateSimData()
+        assertEquals(1, dao.plans.value.single().simIndex)
+
+        provider.updateSimData()
+        assertEquals(1, dao.plans.value.single().simIndex)
+    }
+
+    @Test
+    fun `an unreadable plan is matched to its SIM and repaired`() = runTest {
+        activeSimInSecondSlot("imsi")
+        every { CryptoManager.decrypt("broken") } returns null
+        val plan = DataPlan(hashedSubscriberID = "imsi", encryptedSubscriberID = "broken", simIndex = 1, note = "note")
+        val dao = FakeDataPlanDao()
+        dao.add(plan)
+
+        provider(DataPlanManager(dao, mockk())).updateSimData()
+
+        assertEquals(plan.copy(encryptedSubscriberID = "imsi"), dao.plans.value.single())
+    }
+
+    private fun activeSimInSecondSlot(subscriberID: String) {
         every { anyConstructed<ShizukuHelper>().shizukuRunning() } returns true
         every { anyConstructed<ShizukuHelper>().shizukuPermission() } returns PERMISSION_GRANTED
         every { anyConstructed<ShizukuHelper>().getSubscriptionInfos() } returns listOf(
@@ -96,15 +121,7 @@ class ShizukuServicesProviderImplTest {
                 every { carrierName } returns "Carrier"
             }
         )
-        every { anyConstructed<ShizukuHelper>().getSubscriberID(7) } returns "imsi"
-        val dao = FakeDataPlanDao()
-        val provider = provider(DataPlanManager(dao, mockk()))
-
-        provider.updateSimData()
-        assertEquals(1, dao.plans.value.single().simIndex)
-
-        provider.updateSimData()
-        assertEquals(1, dao.plans.value.single().simIndex)
+        every { anyConstructed<ShizukuHelper>().getSubscriberID(7) } returns subscriberID
     }
 
     private fun verifyFallback() {

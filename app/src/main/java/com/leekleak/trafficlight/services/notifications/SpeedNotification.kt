@@ -221,8 +221,8 @@ class SpeedNotification(
 
     private suspend fun updateTodayUsage() {
         val date = LocalDate.now()
-        val mobile = networkUsageManager.totalDayUsage(queryMobile, date)
-        val wifi = networkUsageManager.totalDayUsage(queryWifi, date)
+        val mobile = networkUsageManager.totalDayUsage(queryMobile, date) ?: return
+        val wifi = networkUsageManager.totalDayUsage(queryWifi, date) ?: return
         todayUsage = DayUsage(date, mobile, wifi)
     }
 

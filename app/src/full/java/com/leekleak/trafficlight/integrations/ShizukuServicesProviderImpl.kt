@@ -5,6 +5,8 @@ import android.telephony.SubscriptionInfo
 import com.leekleak.shizukuintegration.ShizukuHelper
 import com.leekleak.trafficlight.BuildConfig
 import com.leekleak.trafficlight.database.AppPreferenceRepo
+import com.leekleak.trafficlight.database.CryptoManager
+import com.leekleak.trafficlight.database.DataPlan
 import com.leekleak.trafficlight.model.DataPlanManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -44,12 +46,12 @@ class ShizukuServicesProviderImpl(
             val activeSims = (getSubscriptionInfos() ?: return)
                 .sortedBy { it.simSlotIndex }
                 .map { info -> getSubscriberID(info.subscriptionId) to info }
-            val plans = dataPlanManager.getPlans().map { plan ->
-                val info = activeSims.find { [id, _] -> id == plan.decryptedID }?.second
-                plan.copy(simIndex = info?.simSlotIndex ?: -1)
-            }
+            val plans = dataPlanManager.getPlans().assignSims(
+                activeSims.map { [id, info] -> ActiveSim(id ?: DataPlan.NULL_SUBSCRIBER, info.simSlotIndex) }
+            ) ?: return
+            val knownHashes = plans.map { it.hashedSubscriberID }
             activeSims.forEach { [activeID, info] ->
-                if (activeID !in plans.map { it.decryptedID } && activeID != null) {
+                if (activeID != null && CryptoManager.hashIdentifier(activeID) !in knownHashes) {
                     dataPlanManager.createPlan(
                         plainSubscriberID = activeID,
                         simIndex = info.simSlotIndex,

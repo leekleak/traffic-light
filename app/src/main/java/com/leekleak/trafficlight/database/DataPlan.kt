@@ -1,6 +1,5 @@
 package com.leekleak.trafficlight.database
 
-import android.app.usage.NetworkStats
 import android.content.Context
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
@@ -43,6 +42,16 @@ data class DataPlanSnapshot(
         result = 31 * result + extras.hashCode()
         return result
     }
+}
+
+sealed interface PlanSubscriber {
+    val id: String?
+
+    data object AnySim : PlanSubscriber {
+        override val id: String? = null
+    }
+
+    data class Sim(override val id: String) : PlanSubscriber
 }
 
 @Serializable
@@ -94,11 +103,14 @@ data class DataPlan(
             "intervalMultiplier must be positive, got $intervalMultiplier"
         }
     }
-
+    
     @get:Ignore
-    val decryptedID: String? by lazy {
-        val decrypted = CryptoManager.decrypt(encryptedSubscriberID)
-        if (decrypted == NULL_SUBSCRIBER) null else decrypted
+    val subscriber: PlanSubscriber? by lazy {
+        when (val decrypted = CryptoManager.decrypt(encryptedSubscriberID)) {
+            null -> null
+            NULL_SUBSCRIBER -> PlanSubscriber.AnySim
+            else -> PlanSubscriber.Sim(decrypted)
+        }
     }
 
     fun getRemainingDuration(now: LocalDateTime = LocalDateTime.now()): Duration =
@@ -150,19 +162,21 @@ data class DataPlan(
         return index
     }
 
-    suspend fun updateUsage(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlan = withContext(Dispatchers.Default) {
+    suspend fun updateUsage(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlan? = withContext(Dispatchers.Default) {
         computeUpdatedPlan(networkUsageManager, at)
     }
 
-    suspend fun updateUsageAndSnapshot(networkUsageManager: NetworkUsageManager, at: LocalDateTime): Pair<DataPlan, DataPlanSnapshot> {
-        val updatedPlan = updateUsage(networkUsageManager, at)
-        return updatedPlan to updatedPlan.buildSnapshot(networkUsageManager, at)
+    suspend fun updateUsageAndSnapshot(networkUsageManager: NetworkUsageManager, at: LocalDateTime): Pair<DataPlan, DataPlanSnapshot>? {
+        val updatedPlan = updateUsage(networkUsageManager, at) ?: return null
+        val snapshot = updatedPlan.buildSnapshot(networkUsageManager, at) ?: return null
+        return updatedPlan to snapshot
     }
 
-    suspend fun getUsageSnapshot(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlanSnapshot =
-        updateUsageAndSnapshot(networkUsageManager, at).second
+    suspend fun getUsageSnapshot(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlanSnapshot? =
+        updateUsageAndSnapshot(networkUsageManager, at)?.second
 
-    private suspend fun computeUpdatedPlan(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlan {
+    private suspend fun computeUpdatedPlan(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlan? {
+        val subscriber = subscriber ?: return null
         var plan = this
         val now = at.toTimestamp()
 
@@ -177,21 +191,14 @@ data class DataPlan(
             plan = plan.copy(mainStartStamp = currentStart, mainExpiryStamp = currentEnd)
         }
 
-        val usageBuckets = networkUsageManager.queryDetails(DataType.Mobile.queryIndices.single(), plan.decryptedID, plan.lastUpdateStamp, now)
+        val lastBucketEnd = networkUsageManager.lastFinishedBucketEnd(
+            queryIndex = DataType.Mobile.queryIndices.single(),
+            subscriberId = subscriber.id,
+            startStamp = plan.lastUpdateStamp,
+            now = now,
+        ) ?: return null
 
-        var bestEnd = plan.lastUpdateStamp
-        while (usageBuckets.hasNextBucket()) {
-            val bucket = NetworkStats.Bucket()
-            usageBuckets.getNextBucket(bucket)
-            if (bucket.endTimeStamp > now) {
-                bestEnd = maxOf(bestEnd, bucket.startTimeStamp)
-                break
-            }
-            bestEnd = maxOf(bestEnd, bucket.endTimeStamp)
-        }
-        usageBuckets.close()
-
-        val timelineEnd = maxOf(bestEnd, currentStart)
+        val timelineEnd = maxOf(lastBucketEnd, currentStart)
 
         if (timelineEnd > plan.lastUpdateStamp) {
             val stamps = mutableSetOf(plan.lastUpdateStamp, timelineEnd)
@@ -215,7 +222,7 @@ data class DataPlan(
             val sortedStamps = stamps.sorted()
 
             for (i in 0 until sortedStamps.size - 1) {
-                plan = plan.processInterval(networkUsageManager, sortedStamps[i], sortedStamps[i + 1])
+                plan = plan.processInterval(networkUsageManager, sortedStamps[i], sortedStamps[i + 1]) ?: return null
             }
 
             plan = plan.copy(lastUpdateStamp = timelineEnd)
@@ -234,9 +241,10 @@ data class DataPlan(
         }
     )
 
-    private suspend fun buildSnapshot(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlanSnapshot {
+    private suspend fun buildSnapshot(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlanSnapshot? {
         val now = at.toTimestamp()
-        val current = distributeUsage(getVolatileUsage(networkUsageManager, at), lastUpdateStamp, now)
+        val usage = getVolatileUsage(networkUsageManager, at) ?: return null
+        val current = distributeUsage(usage, lastUpdateStamp, now)
 
         return DataPlanSnapshot(
             mainDataUsed = current.mainDataUsed,
@@ -252,8 +260,8 @@ data class DataPlan(
      * Everything is taken from the first extra with room left (or the main plan), even if that makes its
      * usage negative, because that is where the snapshot will put all of it back.
      */
-    suspend fun withoutVolatileUsage(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlan {
-        val usage = getVolatileUsage(networkUsageManager, at)
+    suspend fun withoutVolatileUsage(networkUsageManager: NetworkUsageManager, at: LocalDateTime): DataPlan? {
+        val usage = getVolatileUsage(networkUsageManager, at) ?: return null
         val receiver = activeExtraIndices(lastUpdateStamp, at.toTimestamp()).firstOrNull { extras[it].dataRemaining > 0L }
             ?: return copy(mainDataUsed = mainDataUsed - usage)
         return copy(
@@ -263,17 +271,17 @@ data class DataPlan(
         )
     }
 
-    private suspend fun getVolatileUsage(networkUsageManager: NetworkUsageManager, at: LocalDateTime): Long {
+    private suspend fun getVolatileUsage(networkUsageManager: NetworkUsageManager, at: LocalDateTime): Long? {
         if (at.toTimestamp() <= lastUpdateStamp) return 0L
         val tomorrow = at.toLocalDate().plusDays(1).toTimestamp()
-        return getFilteredUsage(networkUsageManager, lastUpdateStamp, tomorrow, decryptedID)
+        return getFilteredUsage(networkUsageManager, lastUpdateStamp, tomorrow)
     }
 
-    private suspend fun processInterval(networkUsageManager: NetworkUsageManager, start: Long, end: Long): DataPlan {
+    private suspend fun processInterval(networkUsageManager: NetworkUsageManager, start: Long, end: Long): DataPlan? {
         var plan = this
         var currentStart = start
         while (end > plan.mainExpiryStamp || (currentStart < plan.mainExpiryStamp && end == plan.mainExpiryStamp)) {
-            val usageBeforeReset = plan.getFilteredUsage(networkUsageManager, currentStart, plan.mainExpiryStamp, plan.decryptedID)
+            val usageBeforeReset = plan.getFilteredUsage(networkUsageManager, currentStart, plan.mainExpiryStamp) ?: return null
             plan = plan.distributeUsage(usageBeforeReset, currentStart, plan.mainExpiryStamp)
 
             val nextExpiry = plan.calculateNextReset(plan.mainExpiryStamp)
@@ -300,7 +308,7 @@ data class DataPlan(
         }
 
         if (end > currentStart) {
-            val usage = plan.getFilteredUsage(networkUsageManager, currentStart, end, plan.decryptedID)
+            val usage = plan.getFilteredUsage(networkUsageManager, currentStart, end) ?: return null
             plan = plan.distributeUsage(usage, currentStart, end)
         }
         return plan
@@ -327,8 +335,9 @@ data class DataPlan(
             .filter { extras[it].startStamp <= start && extras[it].expiryStamp >= end }
             .sortedBy { extras[it].expiryStamp }
 
-    private suspend fun getFilteredUsage(networkUsageManager: NetworkUsageManager, start: Long, end: Long, id: String?): Long {
-        val usageData = networkUsageManager.getNetworkDataForType(start, end, id, DataType.Mobile)
+    private suspend fun getFilteredUsage(networkUsageManager: NetworkUsageManager, start: Long, end: Long): Long? {
+        val subscriber = subscriber ?: return null
+        val usageData = networkUsageManager.getNetworkDataForType(start, end, subscriber.id, DataType.Mobile) ?: return null
         return usageData.filter { !excludedApps.contains(it.uid) }.sumOf { it.total }
     }
 

@@ -41,7 +41,7 @@ class OverviewLogicTest {
         stats.record(DataType.Wifi, today.atTime(4, 0), upload = 10L, download = 20L)
         stats.record(DataType.Wifi, today.atTime(2, 0), upload = 1L, download = 2L)
 
-        val graph = logic.getGraphUsage(query, OverviewRange.Today)
+        val graph = logic.getGraphUsage(query, OverviewRange.Today)!!
 
         assertEquals(listOf(0, 2, 4, 6, 8, 10, 12), graph.map { it.start.hour })
         assertEquals(listOf(0f, 3f, 30f, 0f, 0f, 0f, 0f), graph.map { it.value })
@@ -53,7 +53,7 @@ class OverviewLogicTest {
 
         OverviewRange.entries.forEach { range ->
             assertEquals(1000L, logic.getUsage(query, range))
-            assertEquals(1000L, logic.getTopAppUsage(query, range).single().usage.usage1)
+            assertEquals(1000L, logic.getTopAppUsage(query, range)!!.single().usage.usage1)
         }
     }
 
@@ -79,7 +79,7 @@ class OverviewLogicTest {
         }
         stats.record(DataType.Wifi, LocalDateTime.of(2023, 5, 30, 12, 0), download = 9000L, uid = 10)
 
-        val apps = logic.getTopAppUsage(query, OverviewRange.Month)
+        val apps = logic.getTopAppUsage(query, OverviewRange.Month)!!
 
         assertEquals(listOf(11 to 400L, 13 to 300L, 12 to 200L), apps.map { it.app.uid to it.usage.usage1 })
     }

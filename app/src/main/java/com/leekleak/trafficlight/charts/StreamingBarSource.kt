@@ -18,7 +18,7 @@ class StreamingBarSource(
     private val metas: List<ScrollableBarMeta>,
     private val placeholders: Map<Int, BarValue> = emptyMap(),
     private val maxConcurrency: Int = 8,
-    private val fetch: suspend (index: Int) -> BarValue,
+    private val fetch: suspend (index: Int) -> BarValue?,
 ) : ScrollableBarSource {
     private val values = mutableStateMapOf<Int, BarValue>()
 
@@ -50,7 +50,8 @@ class StreamingBarSource(
                     launch {
                         semaphore.withPermit {
                             try {
-                                values[i] = fetch(i)
+                                val value = fetch(i)
+                                if (value != null) values[i] = value else requested -= i
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

@@ -92,7 +92,7 @@ class DataPlanTest {
             startDate = oct1.toTimestamp(),
         )
 
-        val updated = plan.updateUsage(networkUsageManager, oct15)
+        val updated = plan.updateUsage(networkUsageManager, oct15)!!
 
         assertEquals(300L, updated.mainDataUsed)
         assertEquals(oct1.toTimestamp(), updated.mainStartStamp)
@@ -104,7 +104,7 @@ class DataPlanTest {
         recordUsage(oct15.minusDays(1), 1500L)
         val plan = octoberPlan(extras = listOf(extra("extra", 1000L, expiry = oct15.plusDays(1))))
 
-        val updated = plan.updateUsage(networkUsageManager, oct15)
+        val updated = plan.updateUsage(networkUsageManager, oct15)!!
 
         assertEquals(1000L, updated.extraUsage("extra"))
         assertEquals(500L, updated.mainDataUsed)
@@ -114,7 +114,7 @@ class DataPlanTest {
     fun `updateUsage marks extras as expired when time is up`() = runTest {
         val plan = octoberPlan(extras = listOf(extra("extra", 1000L, expiry = oct15.minusHours(1))))
 
-        val updated = plan.updateUsage(networkUsageManager, oct15)
+        val updated = plan.updateUsage(networkUsageManager, oct15)!!
 
         assertTrue(updated.extras.single().expired)
     }
@@ -122,7 +122,7 @@ class DataPlanTest {
     @Test
     fun `cycle reset clears main usage and moves to the new period`() = runTest {
         val updated = octoberPlan(mainDataUsed = 2000L)
-            .updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 15, 12, 0))
+            .updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 15, 12, 0))!!
 
         assertEquals(nov1.toTimestamp(), updated.mainStartStamp)
         assertEquals(0L, updated.mainDataUsed)
@@ -133,7 +133,7 @@ class DataPlanTest {
     @Test
     fun `recurring plan rolls unused data over into an extra on reset`() = runTest {
         val updated = octoberPlan(mainDataUsed = 2000L, recurring = true)
-            .updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 1, 12, 0))
+            .updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 1, 12, 0))!!
 
         assertEquals(0L, updated.mainDataUsed)
         assertEquals(nov1.toTimestamp(), updated.mainStartStamp)
@@ -150,7 +150,7 @@ class DataPlanTest {
         recordUsage(oct15.plusMinutes(30), 500L)
         val plan = octoberPlan(mainDataUsed = 1000L, lastUpdate = oct15)
 
-        val snapshot = plan.getUsageSnapshot(networkUsageManager, oct15.plusHours(1))
+        val snapshot = plan.getUsageSnapshot(networkUsageManager, oct15.plusHours(1))!!
 
         assertEquals(1500L, snapshot.mainDataUsed)
     }
@@ -165,7 +165,7 @@ class DataPlanTest {
             )
         )
 
-        val updated = plan.updateUsage(networkUsageManager, oct15)
+        val updated = plan.updateUsage(networkUsageManager, oct15)!!
 
         assertEquals(1000L, updated.extraUsage("sooner"))
         assertEquals(500L, updated.extraUsage("later"))
@@ -184,14 +184,14 @@ class DataPlanTest {
         )
 
         recordUsage(LocalDateTime.of(2023, 10, 16, 10, 0), 600L)
-        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 10, 18, 12, 0))
+        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 10, 18, 12, 0))!!
 
         assertEquals(600L, plan.extraUsage("A"))
         assertEquals(500L, plan.mainDataUsed)
 
         recordUsage(extraAExpiry.minusDays(1), 450L) // 400 fill up A, 50 spill into B
         recordUsage(extraAExpiry.plusDays(1), 600L)
-        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 10, 22, 12, 0))
+        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 10, 22, 12, 0))!!
 
         assertEquals(1000L, plan.extraUsage("A"))
         assertTrue(plan.extras.single { it.id == "A" }.expired)
@@ -199,7 +199,7 @@ class DataPlanTest {
         assertEquals(500L, plan.mainDataUsed)
 
         recordUsage(LocalDateTime.of(2023, 11, 2, 6, 0), 300L)
-        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 2, 12, 0))
+        plan = plan.updateUsage(networkUsageManager, LocalDateTime.of(2023, 11, 2, 12, 0))!!
 
         assertEquals(0L, plan.mainDataUsed)
         assertEquals(nov1.toTimestamp(), plan.mainStartStamp)
@@ -215,7 +215,7 @@ class DataPlanTest {
             lastUpdate = oct15,
         )
 
-        val snapshot = plan.getUsageSnapshot(networkUsageManager, oct15.plusHours(1))
+        val snapshot = plan.getUsageSnapshot(networkUsageManager, oct15.plusHours(1))!!
 
         assertEquals(1000L, snapshot.extras.single().dataUsed)
         assertEquals(1500L, snapshot.mainDataUsed)
@@ -261,7 +261,7 @@ class DataPlanTest {
             configured = true,
         )
 
-        val updated = plan.updateUsage(networkUsageManager, LocalDateTime.of(2027, 4, 15, 12, 0))
+        val updated = plan.updateUsage(networkUsageManager, LocalDateTime.of(2027, 4, 15, 12, 0))!!
 
         assertEquals(LocalDate.of(2027, 3, 31).atStartOfDay().toTimestamp(), updated.mainStartStamp)
         assertEquals(LocalDate.of(2027, 4, 30).atStartOfDay().toTimestamp(), updated.mainExpiryStamp)

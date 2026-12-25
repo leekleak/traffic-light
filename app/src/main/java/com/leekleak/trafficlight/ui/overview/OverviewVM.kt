@@ -51,13 +51,13 @@ class OverviewVM(
         val query = UsageQuery(dataType)
 
         val usage by produceState(0L, refresh, query, range) {
-            value = overviewLogic.getUsage(query, range)
+            value = overviewLogic.getUsage(query, range) ?: 0L
         }
         val graphUsage by produceState(emptyList(), refresh, query, range) {
-            value = overviewLogic.getGraphUsage(query, range)
+            value = overviewLogic.getGraphUsage(query, range).orEmpty()
         }
         val topApps by produceState(emptyList(), refresh, query, range) {
-            value = overviewLogic.getTopAppUsage(query, range)
+            value = overviewLogic.getTopAppUsage(query, range).orEmpty()
         }
         val plans by dataPlanManager.activePlans.collectAsState(emptyList())
         val snapshots by dataPlanManager.snapshots.collectAsState()

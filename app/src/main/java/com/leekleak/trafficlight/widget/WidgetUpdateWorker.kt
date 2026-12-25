@@ -60,11 +60,11 @@ class WidgetUpdateReceiver: BroadcastReceiver(), KoinComponent {
             var currentPlan = refreshedPlan.plan
 
             if (currentPlan.budgetWarning && currentPlan.mainDataSize.byteValue > 0) {
-                val overshot = dataPlanLogic.getBudget(currentPlan, refreshedPlan.snapshot).today.isOvershot
-                if (overshot && !currentPlan.budgetOvershotNotified) {
+                val overshot = dataPlanLogic.getBudget(currentPlan, refreshedPlan.snapshot)?.today?.isOvershot
+                if (overshot == true && !currentPlan.budgetOvershotNotified) {
                     WarningNotificationHelper.showBudgetWarning(context, currentPlan)
                     currentPlan = currentPlan.copy(budgetOvershotNotified = true)
-                } else if (!overshot && currentPlan.budgetOvershotNotified) {
+                } else if (overshot == false && currentPlan.budgetOvershotNotified) {
                     currentPlan = currentPlan.copy(budgetOvershotNotified = false)
                 }
             }

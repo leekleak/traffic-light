@@ -45,7 +45,7 @@ suspend fun refreshWidget(context: Context, id: GlanceId) {
     val appPreferenceRepo: AppPreferenceRepo = koin.get()
 
     val dataPlan = dataPlanManager.getPlan(hash)
-    val snapshot = dataPlan?.let { dataPlanManager.getSnapshot(it) }
+    val snapshot = dataPlan?.let { dataPlanManager.getSnapshot(it) ?: return }
     val sizeMetric = appPreferenceRepo.sizeMetric.first()
 
     var changed = false

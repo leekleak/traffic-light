@@ -9,6 +9,7 @@ import com.leekleak.trafficlight.database.DataPlanSnapshot
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.testing.FakeDataPlanDao
 import com.leekleak.trafficlight.testing.FakeNetworkStats
+import com.leekleak.trafficlight.testing.FakeNetworkStats.Denial
 import com.leekleak.trafficlight.testing.TestClock
 import com.leekleak.trafficlight.testing.UtcRule
 import io.mockk.every
@@ -80,7 +81,7 @@ class DataPlanManagerTest {
     @Test
     fun `getSnapshot is cached until it gets old or the plan changes`() = runTest {
         val plan = testPlan()
-        suspend fun shownUsage(plan: DataPlan) = dataPlanManager.getSnapshot(plan).mainDataUsed
+        suspend fun shownUsage(plan: DataPlan) = dataPlanManager.getSnapshot(plan)!!.mainDataUsed
 
         assertEquals(0L, shownUsage(plan))
 
@@ -154,15 +155,95 @@ class DataPlanManagerTest {
 
         recordUsage(bucketStart.plusHours(2), 150L)
         clock.now = bucketStart.plusHours(5)
-        val snapshot = dataPlanManager.getSnapshot(saved)
+        val snapshot = dataPlanManager.getSnapshot(saved)!!
 
         assertEquals(1000L, snapshot.extras.single().dataUsed)
         assertEquals(5050L, snapshot.mainDataUsed)
     }
 
+    @Test
+    fun `refresh saves nothing while usage can't be read and catches up afterwards`() = runTest {
+        val plan = testPlan(mainDataUsed = 1000L).copy(
+            recurring = true,
+            mainDataSize = DataSize(10_000L),
+            lastUpdateStamp = bucketStart.toTimestamp(),
+            mainStartStamp = LocalDate.of(2023, 10, 1).toTimestamp(),
+            mainExpiryStamp = LocalDate.of(2023, 11, 1).toTimestamp(),
+        )
+        dao.add(plan)
+        recordUsage(LocalDateTime.of(2023, 10, 20, 12, 0), 300L)
+        recordUsage(LocalDateTime.of(2023, 11, 1, 12, 0), 9100L)
+        clock.now = LocalDateTime.of(2023, 11, 2, 12, 0)
+
+        for (denial in Denial.entries - Denial.None) {
+            stats.denial = denial
+
+            assertEquals(denial.name, emptyList<DataPlanRefresh>(), dataPlanManager.refresh())
+            assertNull(denial.name, dataPlanManager.refreshPlan(plan.hashedSubscriberID))
+            assertEquals(denial.name, plan, dao.plans.value.single())
+        }
+
+        stats.denial = Denial.None
+        val refreshed = dataPlanManager.refresh().single().plan
+
+        assertEquals(8700L, refreshed.extras.single().dataAmount.byteValue)
+        assertEquals(8700L, refreshed.extras.single().dataUsed)
+        assertEquals(400L, refreshed.mainDataUsed)
+        assertEquals(refreshed, dao.plans.value.single())
+    }
+
+    @Test
+    fun `refresh skips only the plan whose ID can't be decrypted`() = runTest {
+        every { CryptoManager.decrypt("broken") } returns null
+        val broken = testPlan(mainDataUsed = 5L).copy(hashedSubscriberID = "broken", encryptedSubscriberID = "broken")
+        val plan = testPlan()
+        dao.addAll(listOf(broken, plan))
+        recordUsage(bucketStart.minusDays(1), 100L)
+
+        val refreshed = dataPlanManager.refresh().single()
+
+        assertEquals(plan.hashedSubscriberID, refreshed.plan.hashedSubscriberID)
+        assertEquals(100L, refreshed.plan.mainDataUsed)
+        assertEquals(broken, dao.getByHash("broken"))
+        assertNull(dataPlanManager.getSnapshot(broken))
+    }
+
+    @Test
+    fun `denied reads keep the last snapshot`() = runTest {
+        val plan = testPlan(mainDataUsed = 42L)
+        dao.add(plan)
+        dataPlanManager.refresh()
+        val shown = dataPlanManager.snapshots.value
+
+        stats.denial = Denial.EveryQuery
+        clock.now = clock.now.plusMinutes(1)
+
+        assertNull(dataPlanManager.getSnapshot(plan))
+        assertNull(dataPlanManager.computeUsage(plan, resetUsage = true))
+        dataPlanManager.ensureSnapshots()
+        dataPlanManager.refresh()
+        assertEquals(shown, dataPlanManager.snapshots.value)
+    }
+
+    @Test
+    fun `plan saved while usage can't be read counts from the moment of saving`() = runTest {
+        stats.denial = Denial.DeviceTotal
+        val saved = dataPlanManager.saveConfiguredPlan(enteredPlan(main = 5000L, extra = null))
+
+        assertEquals(true, saved.configured)
+        assertEquals(5000L, saved.mainDataUsed)
+        assertEquals(saved, dao.plans.value.single())
+
+        stats.denial = Denial.None
+        recordUsage(bucketStart.plusHours(2), 150L)
+        clock.now = bucketStart.plusHours(5)
+
+        assertEquals(5150L, dataPlanManager.getSnapshot(saved)!!.mainDataUsed)
+    }
+
     private suspend fun assertSavedUsageIsShown(main: Long, extra: Long? = null) {
         val saved = dataPlanManager.saveConfiguredPlan(enteredPlan(main, extra))
-        val snapshot = dataPlanManager.getSnapshot(saved)
+        val snapshot = dataPlanManager.getSnapshot(saved)!!
 
         assertEquals(main to listOfNotNull(extra), snapshot.mainDataUsed to snapshot.extras.map { it.dataUsed })
     }

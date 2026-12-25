@@ -20,10 +20,21 @@ import java.time.LocalDateTime
  * gets a proportional share of it.
  */
 class FakeNetworkStats {
+    enum class Denial {
+        None,
+        /** What Android does after usage access is revoked. */
+        DeviceTotal,
+        EveryQuery,
+        ReadingBuckets,
+    }
+
+    var denial = Denial.None
+
     private val entries = mutableListOf<Entry>()
 
     private val statsManager = mockk<NetworkStatsManager> {
         every { querySummary(any(), any(), any(), any()) } answers {
+            throwIfDenied(Denial.EveryQuery)
             val start = thirdArg<Long>()
             val end = arg<Long>(3)
             stats(
@@ -34,10 +45,12 @@ class FakeNetworkStats {
             )
         }
         every { querySummaryForDevice(any(), any(), any(), any()) } answers {
+            throwIfDenied(Denial.EveryQuery, Denial.DeviceTotal)
             val total = total(matching(firstArg(), secondArg()), thirdArg(), arg(3))
             NetworkStats.Bucket().also { total.copyTo(it) }
         }
         every { queryDetails(any(), any(), any(), any()) } answers {
+            throwIfDenied(Denial.EveryQuery)
             stats(
                 matching(firstArg(), secondArg())
                     .filter { it.uid != null && it.start >= thirdArg<Long>() && it.end <= arg<Long>(3) }
@@ -76,6 +89,10 @@ class FakeNetworkStats {
         )
     }
 
+    private fun throwIfDenied(vararg denials: Denial) {
+        if (denial in denials) throw SecurityException("denied")
+    }
+
     private fun matching(transport: Int, subscriberId: String?) =
         entries.filter { it.transport == transport && (subscriberId == null || it.subscriberId == subscriberId) }
 
@@ -91,7 +108,10 @@ class FakeNetworkStats {
     private fun stats(buckets: List<Entry>): NetworkStats {
         val remaining = buckets.iterator()
         return mockk(relaxUnitFun = true) {
-            every { hasNextBucket() } answers { remaining.hasNext() }
+            every { hasNextBucket() } answers {
+                throwIfDenied(Denial.ReadingBuckets)
+                remaining.hasNext()
+            }
             every { getNextBucket(any()) } answers {
                 remaining.next().copyTo(firstArg())
                 true

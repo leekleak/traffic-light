@@ -161,7 +161,7 @@ class HistoryVM(
                 endStamp = end.toTimestamp(),
                 query1 = query1,
                 query2 = query2,
-            )
+            ) ?: TimespanUsage()
         }
 
         val appDirectory by produceState(initialValue = emptyList(), refresh) {

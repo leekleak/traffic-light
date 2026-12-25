@@ -8,6 +8,7 @@ import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.database.DirectionSplit
 import com.leekleak.trafficlight.database.UsageQuery
 import com.leekleak.trafficlight.testing.FakeNetworkStats
+import com.leekleak.trafficlight.testing.FakeNetworkStats.Denial
 import com.leekleak.trafficlight.testing.UtcRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -47,6 +48,44 @@ class NetworkUsageManagerTest {
     }
 
     @Test
+    fun `usage is null instead of zero while access is denied`() = runTest {
+        stats.record(DataType.Mobile, noon, upload = 1000L)
+        val query = UsageQuery(DataType.Mobile)
+
+        for (denial in Denial.entries - Denial.None) {
+            stats.denial = denial
+            val message = denial.name
+
+            assertNull(message, networkUsageManager.getNetworkDataForType(start, end, null, DataType.All))
+            assertNull(message, networkUsageManager.totalDayUsage(query, day))
+            assertNull(message, networkUsageManager.daysUsage(day, day.plusDays(2), query))
+            assertNull(message, networkUsageManager.getAllAppUsage(start, end, query, UsageQuery(DataType.None)))
+            assertNull(message, networkUsageManager.getAppUsageBreakdown(AppManager.UID_OTHER_USERS, start, end))
+        }
+    }
+
+    @Test
+    fun `queries without a device total are null while access is denied`() = runTest {
+        stats.record(DataType.Mobile, noon, upload = 1000L)
+
+        for (denial in listOf(Denial.EveryQuery, Denial.ReadingBuckets)) {
+            stats.denial = denial
+            val message = denial.name
+
+            assertNull(message, networkUsageManager.getNetworkDataForType(start, end, null, DataType.Mobile, DataState.Foreground))
+            assertNull(message, networkUsageManager.getAppUsageBreakdown(1001, start, end))
+            assertNull(message, networkUsageManager.lastFinishedBucketEnd(DataType.Mobile.queryIndices.single(), null, start, end))
+        }
+    }
+
+    @Test
+    fun `hourly usage is null while access is denied`() = runTest {
+        stats.denial = Denial.DeviceTotal
+
+        assertNull(networkUsageManager.getNetworkDataForTypeHourly(start, end, null, DataType.Mobile, uid = null))
+    }
+
+    @Test
     fun `totalDayUsage filters by app and direction`() = runTest {
         stats.record(DataType.Mobile, noon, upload = 1000L, download = 2000L, uid = 1001)
         stats.record(DataType.Mobile, noon, upload = 3000L, download = 4000L, uid = 1002)
@@ -62,7 +101,7 @@ class NetworkUsageManagerTest {
         stats.record(DataType.Mobile, noon, upload = 50L, download = 50L, uid = 1001)
         stats.record(DataType.Mobile, noon, upload = 300L, download = 400L, uid = 1002)
 
-        val result = networkUsageManager.getNetworkDataForType(start, end, null, DataType.Mobile)
+        val result = networkUsageManager.getNetworkDataForType(start, end, null, DataType.Mobile)!!
 
         assertEquals(2, result.size)
         val usage1001 = result.single { it.uid == 1001 }
@@ -77,7 +116,7 @@ class NetworkUsageManagerTest {
         stats.record(DataType.Wifi, noon, upload = 10L, download = 20L, uid = 1001)
         stats.record(DataType.Wifi, noon, upload = 5000L, download = 6000L, uid = 1003)
 
-        val result = networkUsageManager.getNetworkDataForType(start, end, null, DataType.All)
+        val result = networkUsageManager.getNetworkDataForType(start, end, null, DataType.All)!!
 
         assertEquals(setOf(1001, 1002, 1003), result.map { it.uid }.toSet())
         val shared = result.single { it.uid == 1001 }
@@ -94,7 +133,7 @@ class NetworkUsageManagerTest {
 
         val usage = networkUsageManager.getAllAppUsage(
             start, end, UsageQuery(DataType.Mobile), UsageQuery(DataType.Wifi, DataDirection.Upload)
-        )
+        )!!
 
         assertEquals(1003L, usage.totalUsage.usage.usage1)
         assertEquals(DirectionSplit(upload = 401L, download = 602L), usage.split1)
@@ -108,7 +147,7 @@ class NetworkUsageManagerTest {
 
         val usage = networkUsageManager.getAllAppUsage(
             start, end, UsageQuery(DataType.Mobile, dataUID = DataUIDService(1001)), UsageQuery(DataType.None)
-        )
+        )!!
 
         assertEquals(3L, usage.totalUsage.usage.usage1)
         assertEquals(DirectionSplit(upload = 1L, download = 2L), usage.split1)
@@ -125,7 +164,7 @@ class NetworkUsageManagerTest {
             end,
             UsageQuery(DataType.Mobile, dataUID = DataUIDService(1001)),
             UsageQuery(DataType.Wifi, DataDirection.Download, DataUIDService(1002)),
-        )
+        )!!
 
         assertEquals(3L, usage.totalUsage.usage.usage1)
         assertEquals(6000L, usage.totalUsage.usage.usage2)
@@ -147,7 +186,7 @@ class NetworkUsageManagerTest {
             stats.record(type, noon, upload = 7000L, download = 7000L, uid = 1002, state = DataState.Foreground)
         }
 
-        val breakdown = networkUsageManager.getAppUsageBreakdown(1001, start, end)
+        val breakdown = networkUsageManager.getAppUsageBreakdown(1001, start, end)!!
 
         assertEquals(true, breakdown.stateKnown)
         assertEquals(603L, breakdown.usage(DataType.Mobile))
@@ -168,7 +207,7 @@ class NetworkUsageManagerTest {
             stats.record(type, noon, upload = 30L, download = 50L, uid = null)
         }
 
-        val breakdown = networkUsageManager.getAppUsageBreakdown(AppManager.UID_OTHER_USERS, start, end)
+        val breakdown = networkUsageManager.getAppUsageBreakdown(AppManager.UID_OTHER_USERS, start, end)!!
 
         assertEquals(false, breakdown.stateKnown)
         assertEquals(80L, breakdown.usage(DataType.Mobile))
@@ -187,7 +226,7 @@ class NetworkUsageManagerTest {
             end,
             UsageQuery(DataType.Mobile, dataState = DataState.Foreground),
             UsageQuery(DataType.Mobile, dataState = DataState.Background),
-        )
+        )!!
 
         assertEquals(33L, usage.totalUsage.usage.usage1)
         assertEquals(DirectionSplit(upload = 11L, download = 22L), usage.split1)
@@ -204,7 +243,7 @@ class NetworkUsageManagerTest {
         recordForegroundAndBackgroundUsage()
 
         suspend fun usageByUid(state: DataState) =
-            networkUsageManager.getNetworkDataForType(start, end, null, DataType.Mobile, state)
+            networkUsageManager.getNetworkDataForType(start, end, null, DataType.Mobile, state)!!
                 .associate { it.uid to it.total }
 
         assertEquals(mapOf(1001 to 303L, 1002 to 30L, AppManager.UID_OTHER_USERS to 5000L), usageByUid(DataState.All))
@@ -235,7 +274,7 @@ class NetworkUsageManagerTest {
         stats.record(DataType.Mobile, noon, upload = 500L, download = 500L)
         stats.record(DataType.Mobile, noon.plusDays(2), upload = 100L, download = 200L)
 
-        val result = networkUsageManager.daysUsage(day, day.plusDays(3), UsageQuery(DataType.Mobile))
+        val result = networkUsageManager.daysUsage(day, day.plusDays(3), UsageQuery(DataType.Mobile))!!
 
         assertEquals(listOf(1000L, 0L, 300L), result.map { it.y1 })
     }
@@ -359,7 +398,7 @@ class NetworkUsageManagerTest {
             stats.record(type, week.end, upload = 9000L)
         }
 
-        val value = networkUsageManager.periodUsage(week, UsageQuery(DataType.Mobile), UsageQuery(DataType.Wifi))
+        val value = networkUsageManager.periodUsage(week, UsageQuery(DataType.Mobile), UsageQuery(DataType.Wifi))!!
 
         assertEquals(1000L, value.y1)
         assertEquals(100L, value.y2)
@@ -369,7 +408,7 @@ class NetworkUsageManagerTest {
     fun `periodUsage leaves missing series at zero`() = runTest {
         val period = networkUsageManager.dayPeriods(LocalDate.of(2023, 10, 1), LocalDate.of(2023, 10, 2))[0]
 
-        val value = networkUsageManager.periodUsage(period, usageQuery1 = null, usageQuery2 = null)
+        val value = networkUsageManager.periodUsage(period, usageQuery1 = null, usageQuery2 = null)!!
 
         assertEquals(0L, value.y1)
         assertEquals(0L, value.y2)
