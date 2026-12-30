@@ -1,0 +1,7 @@
+Enhancements:
+- Pressing a widget or notification related to a plan now opens that specific plan in app
+- Add placeholders to overview hero and history app list in case of no usage
+
+Bugfixes:
+- Fix some rare crashes
+- Fix awkward sizing for devices just over tablet layout threshold

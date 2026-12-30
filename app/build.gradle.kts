@@ -31,8 +31,8 @@ android {
         applicationId = "com.leekleak.trafficlight"
         minSdk = 28
         targetSdk = 37
-        versionCode = 60
-        versionName = "4.0"
+        versionCode = 61
+        versionName = "4.0.1"
         base.archivesName = "$namespace-$versionName"
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
