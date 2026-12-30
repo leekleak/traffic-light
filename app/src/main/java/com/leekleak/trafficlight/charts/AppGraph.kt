@@ -18,15 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -38,17 +32,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.leekleak.core.R
-import com.leekleak.core.ui.components.SlideAnimatedVisibility
 import com.leekleak.core.ui.theme.AppTheme
 import com.leekleak.core.ui.theme.googleSans
 import com.leekleak.core.util.DataSize
@@ -113,30 +104,12 @@ fun AppGraph(
     data: List<AppUsage>?,
     alternateColor: Boolean = false,
 ) {
-    var showPlaceholder by remember { mutableStateOf(false) }
-    LaunchedEffect(data.isNullOrEmpty()) {
-        if (data.isNullOrEmpty()) {
-            delay(500.milliseconds)
-            showPlaceholder = true
-        } else {
-            showPlaceholder = false
-        }
-    }
     if (data.isNullOrEmpty()) {
         val height = BarHeight * MaxApps + BarSpacing * (MaxApps - 1)
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(height)) {
-            SlideAnimatedVisibility (
-                modifier = Modifier.align(Alignment.Center),
-                visible = showPlaceholder
-            ) {
-                Text(
-                    text = stringResource(R.string.no_usage_detected),
-                    textAlign = TextAlign.Center,
-                    color = colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-        }
+        GraphPlaceholder(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(height),
+            textRes = R.string.no_usage_detected,
+        )
         return
     }
 

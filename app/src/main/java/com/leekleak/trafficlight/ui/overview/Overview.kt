@@ -88,6 +88,7 @@ import com.leekleak.core.util.getName
 import com.leekleak.core.util.rememberIs24HourFormat
 import com.leekleak.core.util.toLocaleHourString
 import com.leekleak.trafficlight.charts.AppGraph
+import com.leekleak.trafficlight.charts.GraphPlaceholder
 import com.leekleak.trafficlight.database.DataType
 import com.leekleak.trafficlight.ui.navigation.DataPlansKey
 import com.leekleak.trafficlight.ui.navigation.SettingsKey
@@ -250,18 +251,29 @@ private fun OverviewHero(
             tag.copy(alpha = ((pressProgress - 0.2f - rank * 0.08f) / 0.6f).coerceIn(0f, 1f))
         }
 
-        SpeedGraph(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .requiredWidth(maxWidth)
-                .fillMaxHeight(0.8f - 0.3f * pressProgress),
-            data = graphValues,
-            width = (graphValues.size - 1).coerceAtLeast(1),
-            graphColor = graphColor,
-            fillAlpha = 0.7f,
-            tags = tags,
-            sideBorder = sideBorder,
-        )
+        if (graphValues.size < 2 || graphValues.max() <= 0f) {
+            GraphPlaceholder(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.8f)
+                    .graphicsLayer { alpha = ((pressProgress - 0.2f) / 0.6f).coerceIn(0f, 1f) },
+                textRes = R.string.nothing_to_show,
+            )
+        } else {
+            SpeedGraph(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .requiredWidth(maxWidth)
+                    .fillMaxHeight(0.8f - 0.3f * pressProgress),
+                data = graphValues,
+                width = graphValues.size - 1,
+                graphColor = graphColor,
+                fillAlpha = 0.7f,
+                tags = tags,
+                sideBorder = sideBorder,
+            )
+        }
 
         Column(
             modifier = Modifier
