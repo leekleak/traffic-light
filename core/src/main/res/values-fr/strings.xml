@@ -227,4 +227,13 @@
     <string name="all_states">Tous les états</string>
     <string name="all_networks">Tous les réseaux</string>
     <string name="custom_query">Recherche personnalisée</string>
+    <string name="overlay_portrait_only">Ne montrer qu\'en portrait</string>
+    <string name="overlay_spacing">Espacement</string>
+    <string name="overlay_size">Taille</string>
+    <string name="overlay_size_small">Petit</string>
+    <string name="overlay_size_medium">Moyen</string>
+    <string name="overlay_size_big">Gros</string>
+    <string name="overlay_slim_mode">Mode compact</string>
+    <string name="overlay_slim_mode_description">Réduit la largeur du recouvrement</string>
+    <string name="press_me">Cliquez moi !</string>
 </resources>
