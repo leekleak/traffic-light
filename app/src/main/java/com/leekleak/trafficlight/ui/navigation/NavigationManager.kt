@@ -296,6 +296,7 @@ private fun navigationItems(): List<NavigationItemSpec> = listOf(
     NavigationItemSpec(OverviewKey, stringResource(R.string.overview), R.drawable.overview),
     NavigationItemSpec(DataPlansKey(), stringResource(R.string.plans), R.drawable.sim_card),
     NavigationItemSpec(HistoryKey, stringResource(R.string.history), R.drawable.history),
+    NavigationItemSpec(DataUsageKey, stringResource(R.string.data_usage), R.drawable.data_usage),
     NavigationItemSpec(ToolsKey, stringResource(R.string.tools), R.drawable.handyman),
 )
 

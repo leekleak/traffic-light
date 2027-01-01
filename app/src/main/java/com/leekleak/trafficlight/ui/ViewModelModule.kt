@@ -1,5 +1,6 @@
 package com.leekleak.trafficlight.ui
 
+import com.leekleak.trafficlight.ui.datausage.DataUsageVM
 import com.leekleak.trafficlight.ui.history.AppDetailVM
 import com.leekleak.trafficlight.ui.history.HistoryVM
 import com.leekleak.trafficlight.ui.overview.OverviewVM
@@ -17,6 +18,7 @@ val viewModelModule = module {
     viewModel<OverviewVM>()
     viewModel<DataPlansVM>()
     viewModel<HistoryVM>()
+    viewModel<DataUsageVM>()
     viewModel<AppDetailVM>()
     viewModel<DataPlanConfigVM>()
     viewModel<NotificationScreenVM>()

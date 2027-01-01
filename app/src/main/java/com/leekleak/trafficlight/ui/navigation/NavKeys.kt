@@ -23,6 +23,9 @@ data class DataPlansKey(
 data object HistoryKey : NavKey
 
 @Serializable
+data object DataUsageKey : NavKey
+
+@Serializable
 data object ToolsKey : NavKey
 
 @Serializable
@@ -31,7 +34,7 @@ data object SettingsKey : NavKey
 @Serializable
 data object UsagePermissionRequestKey : NavKey
 
-val mainScreens = listOf(OverviewKey, DataPlansKey(), HistoryKey, ToolsKey)
+val mainScreens = listOf(OverviewKey, DataPlansKey(), HistoryKey, DataUsageKey, ToolsKey)
 
 @Serializable
 data object IperfScreenKey : NavKey
