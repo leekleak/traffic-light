@@ -262,4 +262,17 @@
     <string name="all_networks">All networks</string>
     <string name="custom_query">Custom query</string>
     <string name="press_me">Press me!</string>
+    <string name="data_usage">Data Usage</string>
+    <string name="data_usage_mobile">Mobile</string>
+    <string name="data_usage_wifi">WiFi</string>
+    <string name="data_usage_total">Total</string>
+    <string name="data_usage_last_7_days">Last 7 Days</string>
+    <string name="data_usage_last_30_days">Last 30 Days</string>
+    <string name="data_usage_empty_title">No data usage yet</string>
+    <string name="data_usage_empty_description">Recorded daily traffic will appear here.</string>
+    <string name="data_usage_error_title">Unable to load data usage</string>
+    <string name="data_usage_error_description">Usage statistics could not be retrieved. Check usage access and try again.</string>
+    <string name="data_usage_permission_title">Usage access required</string>
+    <string name="data_usage_permission_description">Traffic Light needs Usage Access permission to read daily network statistics from Android.</string>
+    <string name="retry">Retry</string>
 </resources>

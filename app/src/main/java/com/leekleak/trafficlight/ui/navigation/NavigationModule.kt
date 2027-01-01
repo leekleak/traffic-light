@@ -3,6 +3,8 @@ package com.leekleak.trafficlight.ui.navigation
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.leekleak.core.ui.navigation.LocalNavigator
+import com.leekleak.trafficlight.ui.datausage.DataUsage
+import com.leekleak.trafficlight.ui.datausage.DataUsageVM
 import com.leekleak.trafficlight.ui.history.AppDetailVM
 import com.leekleak.trafficlight.ui.history.History
 import com.leekleak.trafficlight.ui.history.HistoryVM
@@ -78,6 +80,15 @@ val navigationModule = module {
             },
             updateCustomQuery = appDetailVM::updateCustomQuery,
             dismissAppDetail = appDetailVM::dismiss,
+        )
+    }
+    navigation<DataUsageKey> {
+        val viewModel: DataUsageVM = koinViewModel()
+        val uiState by viewModel.uiState
+        DataUsage(
+            uiState = uiState,
+            refresh = viewModel::refresh,
+            askUsagePermission = viewModel::askUsagePermission,
         )
     }
     navigation<ToolsKey> { Tools(LocalNavigator.current) }

@@ -43,3 +43,5 @@ framework*.jar
 *.salive
 
 release/
+
+temp/
